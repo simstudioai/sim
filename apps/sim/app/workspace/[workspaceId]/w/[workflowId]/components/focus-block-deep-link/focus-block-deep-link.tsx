@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { useQueryState } from 'nuqs'
+import { useScopedQueryState } from '@/lib/url-state'
 import { focusBlockParam } from '@/app/workspace/[workspaceId]/w/[workflowId]/search-params'
 
 interface FocusBlockDeepLinkProps {
@@ -12,7 +12,7 @@ interface FocusBlockDeepLinkProps {
 /**
  * Reads the inbound `?block=` target and hands it to the canvas exactly once.
  *
- * Exists as its own component for one structural reason: `useQueryState` reads
+ * Exists as its own component for one structural reason: the query hook reads
  * `useSearchParams`, which Next requires under a Suspense boundary. Confining that read here
  * lets the editor keep its current mount path — no boundary around `Workflow` itself, no
  * `loading.tsx` — and an inner boundary with `fallback={null}` is the sanctioned shape for a
@@ -24,7 +24,7 @@ interface FocusBlockDeepLinkProps {
  * block re-assert the camera rather than being swallowed as "already applied".
  */
 export function FocusBlockDeepLink({ onTarget }: FocusBlockDeepLinkProps) {
-  const [blockId, setBlockId] = useQueryState(focusBlockParam.key, focusBlockParam.parser)
+  const [blockId, setBlockId] = useScopedQueryState(focusBlockParam.key, focusBlockParam.parser)
 
   /* Ref, so consuming the target does not depend on the caller memoizing `onTarget`. */
   const onTargetRef = useRef(onTarget)

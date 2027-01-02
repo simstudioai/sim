@@ -5,6 +5,7 @@ import { isEqual } from 'es-toolkit'
 import type { FilterRule, SortRule } from '@/lib/table/query-builder/constants'
 import type { FallbackModelEntry } from '@/lib/workflows/blocks/fallback-models'
 import { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
+import { useOpenResource } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import {
   CheckboxList,
@@ -401,17 +402,16 @@ function SubBlockComponent({
       : null
   const hasSelectedKnowledgeBase = knowledgeBaseId && !knowledgeBaseId.startsWith('<')
 
+  const openResource = useOpenResource()
   const handleNavigateToTable = useCallback(() => {
-    if (tableId && workspaceId) {
-      window.open(`/workspace/${workspaceId}/tables/${tableId}`, '_blank')
-    }
-  }, [workspaceId, tableId])
+    if (tableId && workspaceId) openResource({ workspaceId, type: 'table', id: tableId })
+  }, [openResource, workspaceId, tableId])
 
   const handleNavigateToKnowledgeBase = useCallback(() => {
     if (knowledgeBaseId && workspaceId) {
-      window.open(`/workspace/${workspaceId}/knowledge/${knowledgeBaseId}`, '_blank')
+      openResource({ workspaceId, type: 'knowledgebase', id: knowledgeBaseId })
     }
-  }, [workspaceId, knowledgeBaseId])
+  }, [openResource, workspaceId, knowledgeBaseId])
 
   const externalLink = useMemo(() => {
     if (config.type === 'table-selector' && hasSelectedTable) {

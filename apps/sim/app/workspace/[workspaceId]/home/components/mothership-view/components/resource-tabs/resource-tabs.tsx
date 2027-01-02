@@ -143,18 +143,20 @@ function useResourceNameLookup(
   resources: MothershipResource[]
 ): Map<string, string> {
   const enabled = resources.length > 0
-  const owners = [
-    ...new Set(
-      resources
-        .filter(
-          (resource) =>
-            resource.type === 'workflow' &&
-            resource.workspaceId &&
-            resource.workspaceId !== workspaceId
+  const owners = useMemo(
+    () => [
+      ...new Set(
+        resources.flatMap((resource) =>
+          resource.type === 'workflow' &&
+          resource.workspaceId &&
+          resource.workspaceId !== workspaceId
+            ? [resource.workspaceId]
+            : []
         )
-        .map((resource) => resource.workspaceId!)
-    ),
-  ]
+      ),
+    ],
+    [resources, workspaceId]
+  )
   const ownedWorkflows = useOwnerWorkflowLists(owners)
   const { data: workflows } = useWorkflows(workspaceId ?? '', {
     enabled: enabled && Boolean(workspaceId),
@@ -185,8 +187,8 @@ function useResourceNameLookup(
     if (!enabled) return NO_RESOURCE_NAMES
     const map = new Map<string, string>()
     for (const w of workflows ?? []) if (w.name.trim()) map.set(`workflow:${w.id}`, w.name)
-    for (const [index, result] of ownedWorkflows.entries()) {
-      for (const workflow of result.data ?? [])
+    for (const [index, list] of ownedWorkflows.entries()) {
+      for (const workflow of list ?? [])
         if (workflow.name.trim() && workflow.workspaceId === owners[index])
           map.set(`workflow:${workflow.id}`, workflow.name)
     }
@@ -213,6 +215,10 @@ interface ResourceTabsProps {
   onAddResourceClose?: () => Promise<void>
   /** The panel's own commands, which always close the row. */
   panelControls?: ReactNode
+  /** Prefix of the tabs' element ids, so the panel content can name the active tab. */
+  idPrefix?: string
+  /** Id of the panel content the tabs control. */
+  panelId?: string
 }
 
 /**
@@ -237,6 +243,8 @@ export function ResourceTabs({
   onRequestAddResourceOpen,
   onAddResourceClose,
   panelControls,
+  idPrefix,
+  panelId,
 }: ResourceTabsProps) {
   const nameLookup = useResourceNameLookup(workspaceId, resources)
   const {
@@ -572,6 +580,9 @@ export function ResourceTabs({
         onReorder={handleReorder}
         onTabDragStart={handleTabDragStart}
         dividers={false}
+        label='Resources'
+        idPrefix={idPrefix}
+        panelId={panelId}
         className={RESOURCE_HEADER_CLASSES.stripGeometry}
         newTabControl={
           // Offered before the chat exists too: a resource opened while composing

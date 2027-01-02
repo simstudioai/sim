@@ -1,33 +1,183 @@
 'use client'
 
-import { createContext, useCallback, useContext, useMemo } from 'react'
-import { useRouter } from 'next/navigation'
+import {
+  type AnchorHTMLAttributes,
+  createContext,
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+} from 'react'
+import Link, { type LinkProps } from 'next/link'
+import { useParams, useRouter } from 'next/navigation'
+import { prefersInPlaceNavigation } from '@/lib/desktop'
+import { type WorkspaceResourceLocation, workspaceResourcePath } from '@/lib/resources'
 
-interface ResourceNavigation {
-  /** Handles workspace destinations within a containing resource pane. */
-  navigate: (href: string, replace?: boolean) => void
+/**
+ * A resource shown inside a containing pane (the chat's resource panel) rather than on its own
+ * route. Pages inside it navigate through the hooks below, never `next/navigation` directly, so a
+ * click deeper into the resource stays in the pane's tab, a link to another resource opens that
+ * resource's tab, and only a destination with no pane view leaves the chat.
+ */
+export interface ResourcePane {
+  /** The workspace the resource belongs to, which the route may not name (organization chat). */
+  workspaceId: string
+  /** Follows an in-app href from inside the pane. */
+  navigate: (href: string, options?: { replace?: boolean }) => void
+  /** Names the pane's current location for its breadcrumb. */
+  setLocationLabel: (label: string) => void
 }
 
-/** Provided by a containing resource pane; absent on the routed pages. */
-const ResourceNavigationContext = createContext<ResourceNavigation | null>(null)
+const ResourcePaneContext = createContext<ResourcePane | null>(null)
 
-/** Navigates the route, or the containing resource pane when one provides navigation. */
+interface ResourcePaneProviderProps {
+  /** Memoized by the pane: every navigation hook below depends on its identity. */
+  pane: ResourcePane
+  children: ReactNode
+}
+
+/** Mounts a pane around one resource location. */
+export function ResourcePaneProvider({ pane, children }: ResourcePaneProviderProps) {
+  return <ResourcePaneContext.Provider value={pane}>{children}</ResourcePaneContext.Provider>
+}
+
+/** Whether this resource renders inside a pane rather than on its own route. */
+export function useInResourcePane(): boolean {
+  return useContext(ResourcePaneContext) !== null
+}
+
+/**
+ * Opens an internal app link the way the host expects: a new browser tab on the web, and the
+ * current view in the desktop app, whose shell would otherwise turn the same-origin `window.open`
+ * into a second Sim window. This is how a pane leaves the chat.
+ */
+export function useOpenInternalLink() {
+  const router = useRouter()
+  return useCallback(
+    (href: string) => {
+      if (prefersInPlaceNavigation()) {
+        router.push(href)
+        return
+      }
+      window.open(href, '_blank', 'noopener,noreferrer')
+    },
+    [router]
+  )
+}
+
+/**
+ * The `target` of a link that leaves the chat for a page: a new browser tab on the web, and in
+ * place in the desktop app, matching {@link useOpenInternalLink}.
+ */
+export function internalLinkTarget(): '_blank' | undefined {
+  return prefersInPlaceNavigation() ? undefined : '_blank'
+}
+
+/**
+ * An explicit "Open in new tab" command: always a new browser tab, in a pane or on a page. The one
+ * way pane-rendered code opens a workspace path outside the pane on purpose.
+ */
+export function openInNewTab(href: string) {
+  window.open(href, '_blank', 'noopener,noreferrer')
+}
+
+/**
+ * The router a resource page navigates with: the route on its own page, and the containing pane
+ * inside one, so the same `push` moves deeper within the pane's tab or opens another resource's.
+ */
 export function useResourceRouter() {
   const router = useRouter()
-  const navigation = useContext(ResourceNavigationContext)
+  const pane = useContext(ResourcePaneContext)
   const push = useCallback(
     (href: string) => {
-      if (navigation) navigation.navigate(href)
+      if (pane) pane.navigate(href)
       else router.push(href)
     },
-    [navigation, router]
+    [pane, router]
   )
   const replace = useCallback(
     (href: string) => {
-      if (navigation) navigation.navigate(href, true)
+      if (pane) pane.navigate(href, { replace: true })
       else router.replace(href)
     },
-    [navigation, router]
+    [pane, router]
   )
   return useMemo(() => ({ ...router, push, replace }), [router, push, replace])
+}
+
+/**
+ * Opens another resource from a link beside the current one (a folder's workflow, a cell's table,
+ * a run's workflow): its tab inside a pane, and beside the page on a full page, as
+ * {@link useOpenInternalLink} does, so the page the person is on stays open.
+ */
+export function useOpenResource() {
+  const pane = useContext(ResourcePaneContext)
+  const openInternalLink = useOpenInternalLink()
+  return useCallback(
+    (location: WorkspaceResourceLocation) => {
+      const href = workspaceResourcePath(location)
+      if (pane) pane.navigate(href)
+      else openInternalLink(href)
+    },
+    [pane, openInternalLink]
+  )
+}
+
+/**
+ * The route parameters a resource is scoped by. Inside a pane the route belongs to the chat, not
+ * the resource (an organization chat names no workspace), so the pane's workspace stands in.
+ */
+export function useResourceOwner(): { workspaceId?: string; organizationId?: string } {
+  const pane = useContext(ResourcePaneContext)
+  const params = useParams<{ workspaceId?: string; organizationId?: string }>()
+  if (pane) return { workspaceId: pane.workspaceId }
+  return { workspaceId: params.workspaceId, organizationId: params.organizationId }
+}
+
+/** The workspace a resource belongs to: the pane's inside one, the route's on its own page. */
+export function useResourceWorkspaceId(): string {
+  return useResourceOwner().workspaceId ?? ''
+}
+
+/**
+ * Names the current location in the pane's breadcrumb once it is known; does nothing on a full
+ * page. The name stays with the location, so Back and the trail still show it.
+ */
+export function useResourceLocationLabel(label: string | undefined) {
+  const pane = useContext(ResourcePaneContext)
+  useEffect(() => {
+    if (pane && label) pane.setLocationLabel(label)
+  }, [pane, label])
+}
+
+interface ResourceLinkProps
+  extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>, Pick<LinkProps, 'prefetch'> {
+  href: string
+}
+
+/**
+ * A link to a workspace path that stays a real link (Cmd/middle-click, copy, the status-bar
+ * preview) on a page and in a pane alike. Inside a pane a plain click goes through the pane, so
+ * it opens the resource's tab instead of replacing the chat.
+ */
+export function ResourceLink({ href, onClick, target, rel, ...props }: ResourceLinkProps) {
+  const pane = useContext(ResourcePaneContext)
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event)
+    if (!pane || event.defaultPrevented || event.button !== 0) return
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    pane.navigate(href)
+  }
+  return (
+    <Link
+      {...props}
+      href={href}
+      target={pane ? undefined : target}
+      rel={pane ? undefined : rel}
+      onClick={handleClick}
+    />
+  )
 }

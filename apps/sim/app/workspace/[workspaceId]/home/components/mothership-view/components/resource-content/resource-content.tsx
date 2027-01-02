@@ -1,9 +1,8 @@
 'use client'
 
 import {
-  lazy,
   memo,
-  Suspense,
+  type ReactNode,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -12,34 +11,49 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { ActivityRow, Chip, ChipSwitch, Section, TabStripAction } from '@sim/emcn'
+import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
+import { ActivityRow, ChipLink, ChipSwitch, Section, TabStripAction } from '@sim/emcn'
 import { ArrowUpRight, Workflow as WorkflowIcon } from '@sim/emcn/icons'
 import { type QueryKey, useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
 import { DashboardFeatureGate } from '@/components/dashboards/dashboard-feature-gate'
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { getDocumentIcon } from '@/components/icons/document-icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { isApiClientError, isNotFoundRead, readableData } from '@/lib/api/client/errors'
+import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import type { GetWorkflowResponseData } from '@/lib/api/contracts/workflows'
-import { prefersInPlaceNavigation } from '@/lib/desktop'
 import type { FilePreviewSession } from '@/lib/mothership/request/session'
+import { chatResourceLocation } from '@/lib/mothership/resources/location'
+import type { MothershipResourceType } from '@/lib/mothership/resources/types'
+import { workspaceResourcePath } from '@/lib/resources'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
+import type { PanelUrlStore } from '@/lib/url-state'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import {
+  internalLinkTarget,
+  useOpenResource,
+} from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import {
   FileViewer,
   fileViewModeOptions,
   type PreviewMode,
   resolveFileCategory,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
+import type { BrowserPanelOverlayController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion'
+import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/generic-resource-content'
+import { SearchResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/search-resource-content'
+import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
 import { useEmbeddedWorkspaceFile } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/use-embedded-workspace-file'
 import { RESOURCE_TAB_ICON_CLASS } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import { reachableHost } from '@/app/workspace/[workspaceId]/home/components/resource-workspace-host'
 import { hasRenderableFilePreviewContent } from '@/app/workspace/[workspaceId]/home/hooks/preview'
 import type { MothershipResource } from '@/app/workspace/[workspaceId]/home/types'
+import { Document } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/document'
 import { KnowledgeBase } from '@/app/workspace/[workspaceId]/knowledge/[id]/base'
 import { LogDetailsContent } from '@/app/workspace/[workspaceId]/logs/components'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
@@ -51,8 +65,11 @@ import { logKeys, useLogByExecutionId, useLogDetail } from '@/hooks/queries/logs
 import { useProjectFile } from '@/hooks/queries/projects'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { tableKeys } from '@/hooks/queries/utils/table-keys'
+import { workspaceFileListParams } from '@/hooks/queries/utils/workspace-file-keys'
 import { workflowTestKeys } from '@/hooks/queries/workflow-tests'
 import { useWorkflowDetailIntoList, useWorkflows, workflowKeys } from '@/hooks/queries/workflows'
+import { useWorkspaceFileFolders } from '@/hooks/queries/workspace-file-folders'
+import { useWorkspaceFileList } from '@/hooks/queries/workspace-files'
 import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 import {
   createProjectFileContentSource,
@@ -60,7 +77,23 @@ import {
 } from '@/hooks/use-file-content-source'
 import { useTableViewPinStore } from '@/stores/table/view-pin/store'
 
-const Workflow = lazy(() => import('@/app/workspace/[workspaceId]/w/[workflowId]/workflow'))
+/**
+ * Loaded on demand: the canvas, and the two desktop-only panels, whose xterm and native-view code
+ * no web visitor needs.
+ */
+const Workflow = dynamic(() => import('@/app/workspace/[workspaceId]/w/[workflowId]/workflow'), {
+  loading: () => WORKFLOW_LOADING,
+})
+const BrowserSession = dynamic(() =>
+  import('@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session').then(
+    (m) => m.BrowserSession
+  )
+)
+const TerminalSession = dynamic(() =>
+  import('@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session').then(
+    (m) => m.TerminalSession
+  )
+)
 
 interface ResourceLoadingProps {
   label: string
@@ -79,29 +112,23 @@ const WORKFLOW_LOADING = <ResourceLoading label='Loading workflow…' />
 
 const FILE_NOT_FOUND = <EmptyState title='File not found' inset='page' />
 
-/**
- * Opens an internal app link the way the host expects: a new browser tab on the
- * web, and the current view in the desktop app, whose shell would otherwise turn
- * the same-origin `window.open` into a second Sim window.
- */
-function useOpenInternalLink() {
-  const router = useRouter()
-  return useCallback(
-    (href: string) => {
-      if (prefersInPlaceNavigation()) {
-        router.push(href)
-        return
-      }
-      window.open(href, '_blank')
-    },
-    [router]
-  )
-}
-
 interface ResourceContentProps {
+  /** The resource's workspace; empty for a kind that renders without one. */
   workspaceId: string
-  onTableViewContextChange?: (tableId: string, context: MothershipTableViewContext) => void
   resource: MothershipResource
+  /** Where the tab is inside its resource: a knowledge base's document. Empty for the resource. */
+  subpath?: readonly string[]
+  chatId?: string
+  /** The desktop app's browser and terminal scope for this chat. */
+  desktopScopeId: string
+  /** Whether a live page or shell can add itself to the chat as context. */
+  addsToChat?: boolean
+  onSummarize: (message: string, filters: WorkspaceSearchFilters) => void
+  onTableViewContextChange?: (tableId: string, context: MothershipTableViewContext) => void
+  /** Registers the active browser's targeted renderer-overlay handshake. */
+  onBrowserOverlayControllerChange?: (controller: BrowserPanelOverlayController | null) => void
+  /** Opens a terminal tab from a blank browser tab's page; without it the page offers none. */
+  onOpenTerminal?: () => void
   previewSession?: FilePreviewSession | null
   isAgentResponding?: boolean
   previewContextKey?: string
@@ -113,6 +140,191 @@ interface ResourceContentProps {
   visible?: boolean
   /** Called once a log's read confirms it no longer exists, so the chat drops its tab. */
   onNotFound?: (resource: MothershipResource) => void
+}
+
+/** What every renderer receives: the panel's props plus the file stream state derived from them. */
+interface ResourceRenderProps extends ResourceContentProps {
+  subpath: readonly string[]
+  visible: boolean
+  fileStream: FileStreamProps
+  reportTableView: (context: MothershipTableViewContext) => void
+}
+
+interface FileStreamProps {
+  streamingContent?: string
+  isAgentEditing: boolean
+  streamIsIncremental: boolean
+  streamOperation?: string
+  disableStreamingAutoScroll: boolean
+}
+
+interface ResourceRenderer {
+  /** Renders without a workspace: no workspace host is loaded around it. */
+  unscoped?: true
+  render: (props: ResourceRenderProps) => ReactNode
+}
+
+/**
+ * How the panel shows each kind, in one place. Keyed by every resource type, so a new type fails
+ * to compile until it says how it renders; a kind with no view of its own renders a card that
+ * opens its page.
+ */
+const RESOURCE_RENDERERS: Record<MothershipResourceType, ResourceRenderer> = {
+  search: {
+    unscoped: true,
+    render: ({ resource, onSummarize }) => (
+      <SearchResourceContent resource={resource} onSummarize={onSummarize} />
+    ),
+  },
+  sources: {
+    unscoped: true,
+    render: ({ resource, chatId }) => (
+      <SourcesResourceContent resource={resource} chatId={chatId} />
+    ),
+  },
+  generic: { unscoped: true, render: () => <GenericResourceContent /> },
+  browser: {
+    unscoped: true,
+    render: ({
+      desktopScopeId,
+      visible,
+      addsToChat,
+      onBrowserOverlayControllerChange,
+      onOpenTerminal,
+    }) => (
+      <BrowserSession
+        scopeId={desktopScopeId}
+        visible={visible}
+        addsToChat={Boolean(addsToChat)}
+        onOverlayControllerChange={onBrowserOverlayControllerChange}
+        onOpenTerminal={onOpenTerminal}
+      />
+    ),
+  },
+  terminal: {
+    unscoped: true,
+    render: ({ desktopScopeId, visible, addsToChat }) => (
+      <TerminalSession
+        scopeId={desktopScopeId}
+        visible={visible}
+        addsToChat={Boolean(addsToChat)}
+      />
+    ),
+  },
+  table: {
+    render: ({ workspaceId, resource, reportTableView }) => (
+      <Table
+        key={resource.id}
+        workspaceId={workspaceId}
+        tableId={resource.id}
+        embedded
+        initialViewId={resource.viewId}
+        onViewContextChange={reportTableView}
+      />
+    ),
+  },
+  dashboard: {
+    render: ({ workspaceId, resource }) => (
+      <DashboardFeatureGate>
+        <DashboardResource key={resource.id} workspaceId={workspaceId} />
+      </DashboardFeatureGate>
+    ),
+  },
+  test: {
+    render: ({ workspaceId, resource }) => (
+      <TestsFeatureGate>
+        <TestDetail key={resource.id} workspaceId={workspaceId} name={resource.id} embedded />
+      </TestsFeatureGate>
+    ),
+  },
+  file: {
+    render: ({ workspaceId, resource, previewSession, fileStream, previewContextKey, visible }) => (
+      <EmbeddedFile
+        key={resource.id}
+        workspaceId={workspaceId}
+        fileId={resource.id}
+        filePath={resource.path}
+        {...fileStream}
+        streamingContent={
+          previewSession?.fileId === resource.id ? fileStream.streamingContent : undefined
+        }
+        previewContextKey={previewContextKey}
+        enableFind={visible}
+      />
+    ),
+  },
+  workflow: {
+    render: ({ workspaceId, resource }) => (
+      <EmbeddedWorkflow key={resource.id} workspaceId={workspaceId} workflowId={resource.id} />
+    ),
+  },
+  knowledgebase: {
+    render: ({ workspaceId, resource, subpath: [documentId] }) =>
+      documentId ? (
+        <Document
+          key={documentId}
+          workspaceId={workspaceId}
+          knowledgeBaseId={resource.id}
+          documentId={documentId}
+          embedded
+        />
+      ) : (
+        <KnowledgeBase
+          key={resource.id}
+          id={resource.id}
+          knowledgeBaseName={resource.title}
+          workspaceId={workspaceId}
+          embedded
+        />
+      ),
+  },
+  folder: {
+    render: ({ workspaceId, resource }) => (
+      <EmbeddedFolder key={resource.id} workspaceId={workspaceId} folderId={resource.id} />
+    ),
+  },
+  filefolder: {
+    render: ({ workspaceId, resource }) => (
+      <EmbeddedFileFolder key={resource.id} workspaceId={workspaceId} folderId={resource.id} />
+    ),
+  },
+  log: {
+    render: ({ workspaceId, resource, onNotFound }) => (
+      <EmbeddedLog
+        key={resource.id}
+        workspaceId={workspaceId}
+        logId={resource.id}
+        executionId={resource.executionId}
+        onNotFound={onNotFound ? () => onNotFound(resource) : undefined}
+      />
+    ),
+  },
+  integration: {
+    render: ({ workspaceId, resource }) => (
+      <IntegrationCard workspaceId={workspaceId} blockType={resource.id} />
+    ),
+  },
+  task: {
+    render: ({ workspaceId, resource }) => (
+      <EmptyState
+        title={resource.title || 'Chat'}
+        inset='page'
+        action={
+          <ChipLink
+            variant='primary'
+            href={workspaceResourcePath({ workspaceId, type: 'task', id: resource.id })}
+          >
+            Open chat
+          </ChipLink>
+        }
+      />
+    ),
+  },
+}
+
+/** Whether a kind renders without a workspace (search, sources, the live desktop panels). */
+export function rendersWithoutWorkspace(type: MothershipResourceType): boolean {
+  return RESOURCE_RENDERERS[type].unscoped === true
 }
 
 const STREAMING_EPOCH = new Date(0)
@@ -162,16 +374,17 @@ function useAgentFileEditLock(isStreamingToFile: boolean, isAgentResponding: boo
 }
 
 /** The active resource's page in the panel, each kind embedded as its own page shows it. */
-export const ResourceContent = memo(function ResourceContent({
-  workspaceId,
-  resource,
-  onTableViewContextChange,
-  previewSession,
-  isAgentResponding,
-  previewContextKey,
-  visible = true,
-  onNotFound,
-}: ResourceContentProps) {
+export const ResourceContent = memo(function ResourceContent(props: ResourceContentProps) {
+  const {
+    workspaceId,
+    resource,
+    subpath = NO_SUBPATH,
+    onTableViewContextChange,
+    previewSession,
+    isAgentResponding,
+    previewContextKey,
+    visible = true,
+  } = props
   const observedTableViewRef = useRef<{ tableId: string; viewId?: string } | null>(null)
 
   useEffect(() => {
@@ -265,112 +478,41 @@ export const ResourceContent = memo(function ResourceContent({
     )
   }
 
-  switch (resource.type) {
-    case 'table':
-      return (
-        <Table
-          key={resource.id}
-          workspaceId={workspaceId}
-          tableId={resource.id}
-          embedded
-          initialViewId={resource.viewId}
-          onViewContextChange={reportTableView}
-        />
-      )
-
-    case 'dashboard':
-      return (
-        <DashboardFeatureGate>
-          <DashboardResource key={resource.id} workspaceId={workspaceId} />
-        </DashboardFeatureGate>
-      )
-    case 'test':
-      return (
-        <TestsFeatureGate>
-          <TestDetail key={resource.id} workspaceId={workspaceId} name={resource.id} embedded />
-        </TestsFeatureGate>
-      )
-    case 'file':
-      return (
-        <EmbeddedFile
-          key={resource.id}
-          workspaceId={workspaceId}
-          fileId={resource.id}
-          filePath={resource.path}
-          streamingContent={
-            previewSession?.fileId === resource.id ? textStreamingContent : undefined
-          }
-          isAgentEditing={isAgentEditing}
-          streamIsIncremental={streamIsIncremental}
-          streamOperation={previewSession?.operation}
-          disableStreamingAutoScroll={disableStreamingAutoScroll}
-          previewContextKey={previewContextKey}
-          enableFind={visible}
-        />
-      )
-
-    case 'workflow':
-      return (
-        <EmbeddedWorkflow key={resource.id} workspaceId={workspaceId} workflowId={resource.id} />
-      )
-
-    case 'knowledgebase':
-      return (
-        <KnowledgeBase
-          key={resource.id}
-          id={resource.id}
-          knowledgeBaseName={resource.title}
-          workspaceId={workspaceId}
-          embedded
-        />
-      )
-
-    case 'folder':
-      return <EmbeddedFolder key={resource.id} workspaceId={workspaceId} folderId={resource.id} />
-
-    case 'log':
-      return (
-        <EmbeddedLog
-          key={resource.id}
-          workspaceId={workspaceId}
-          logId={resource.id}
-          executionId={resource.executionId}
-          onNotFound={onNotFound ? () => onNotFound(resource) : undefined}
-        />
-      )
-
-    default:
-      return null
-  }
+  return RESOURCE_RENDERERS[resource.type].render({
+    ...props,
+    subpath,
+    visible,
+    reportTableView,
+    fileStream: {
+      streamingContent: textStreamingContent,
+      isAgentEditing,
+      streamIsIncremental,
+      streamOperation: previewSession?.operation,
+      disableStreamingAutoScroll,
+    },
+  })
 })
+
+const NO_SUBPATH: readonly string[] = []
 
 interface ResourcePageTarget {
   /** The file's id once its record shows it has a Files page; a chat upload has none. */
   fileId?: string
-  executionId?: string
   dashboardsEnabled: boolean
   testsEnabled: boolean
 }
 
-/** The record's own page under its workspace, or null when it has none to open. */
-function resourcePagePath(resource: MothershipResource, target: ResourcePageTarget) {
+/** Whether the record has a page of its own to open, beyond the route table's say. */
+function hasOwnPage(resource: MothershipResource, target: ResourcePageTarget): boolean {
   switch (resource.type) {
-    case 'workflow':
-      return `w/${resource.id}`
-    case 'table':
-      return `tables/${resource.id}`
-    case 'knowledgebase':
-      return `knowledge/${resource.id}`
     case 'file':
-      return target.fileId ? `files/${encodeURIComponent(target.fileId)}` : null
-    case 'log':
-      return target.executionId ? `logs?executionId=${target.executionId}` : 'logs'
+      return target.fileId !== undefined
     case 'dashboard':
-      return target.dashboardsEnabled ? 'dashboards' : null
+      return target.dashboardsEnabled
     case 'test':
-      return target.testsEnabled ? `tests/${resource.id}` : null
+      return target.testsEnabled
     default:
-      return null
+      return true
   }
 }
 
@@ -381,6 +523,9 @@ interface ResourceOpenActionProps {
   title: string
   /** Organization chat: offer Open only once the viewer can reach the record's workspace. */
   organizationId?: string
+  /** Where the tab is inside its resource, and that location's query. */
+  subpath: readonly string[]
+  urlStore: PanelUrlStore
 }
 
 /** The read the panel's view of the record makes, or null for a kind with none to check. */
@@ -446,19 +591,25 @@ function useResourceNotHere(workspaceId: string, resource: MothershipResource) {
   )
 }
 
-/** The tab's one command: its record's own page, beside the chat. */
+/**
+ * The tab's one command: a real link to where the tab is now (the document, not just its knowledge
+ * base) on its own page, so Cmd-click, middle-click and "Copy link" work. A new browser tab on the
+ * web; in place in the desktop app.
+ */
 export function ResourceOpenAction({
   workspaceId,
   resource,
   title,
   organizationId,
+  subpath,
+  urlStore,
 }: ResourceOpenActionProps) {
-  const openInternalLink = useOpenInternalLink()
   const host = useWorkspaceHostContextQuery(organizationId ? workspaceId : '')
   // In an organization chat, only a workspace the viewer can reach is read: the others refuse.
   const reachable = !organizationId || reachableHost(host, workspaceId, organizationId) !== null
   const dashboardsEnabled = useFeatureFlag('dashboards')
   const testsEnabled = useFeatureFlag('workflow-tests')
+  const query = useSyncExternalStore(urlStore.subscribe, urlStore.getSnapshot, urlStore.getSnapshot)
   const { file } = useEmbeddedWorkspaceFile(
     workspaceId,
     reachable && resource.type === 'file' ? resource.id : '',
@@ -468,18 +619,29 @@ export function ResourceOpenAction({
     reachable && resource.type === 'log' && !resource.executionId ? resource.id : undefined,
     workspaceId
   )
-  const path = resourcePagePath(resource, {
-    fileId: file && file.vfsNamespace !== 'uploads' ? file.id : undefined,
-    executionId: resource.executionId ?? log?.executionId ?? undefined,
-    dashboardsEnabled,
-    testsEnabled,
-  })
   const notHere = useResourceNotHere(workspaceId, resource)
-  if (!path || notHere || !reachable) return null
+  const fileId = file && file.vfsNamespace !== 'uploads' ? file.id : undefined
+  const location = chatResourceLocation(
+    {
+      type: resource.type,
+      id: fileId ?? resource.id,
+      executionId: resource.executionId ?? log?.executionId ?? undefined,
+    },
+    workspaceId
+  )
+  if (
+    !location ||
+    notHere ||
+    !reachable ||
+    !hasOwnPage(resource, { fileId, dashboardsEnabled, testsEnabled })
+  )
+    return null
+  const target = internalLinkTarget()
   return (
     <TabStripAction
-      onClick={() => openInternalLink(`/workspace/${workspaceId}/${path}`)}
-      aria-label={`Open ${title}`}
+      href={workspaceResourcePath({ ...location, subpath, query })}
+      target={target}
+      aria-label={target ? `Open ${title} in new tab` : `Open ${title}`}
     >
       <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
     </TabStripAction>
@@ -499,16 +661,11 @@ function EmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowProps) {
     return <ResolveEmbeddedWorkflow workspaceId={workspaceId} workflowId={workflowId} />
   }
 
-  return (
-    <Suspense fallback={WORKFLOW_LOADING}>
-      <Workflow workspaceId={workspaceId} workflowId={workflowId} embedded />
-    </Suspense>
-  )
+  return <Workflow workspaceId={workspaceId} workflowId={workflowId} embedded />
 }
 
 /** Shown only while the workspace's workflow list is missing this workflow. */
 function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowProps) {
-  const openInternalLink = useOpenInternalLink()
   const canonicalQuery = useWorkflowDetailIntoList(workspaceId, workflowId)
   const canonical = readableData(canonicalQuery)
 
@@ -521,25 +678,29 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
 
   if (!canonical) return loadError ?? <EmptyState title='Workflow not found' inset='page' />
 
-  const isElsewhere = Boolean(canonical.workspaceId) && canonical.workspaceId !== workspaceId
+  const elsewhere =
+    canonical.workspaceId && canonical.workspaceId !== workspaceId ? canonical.workspaceId : null
   const isOpening = canonical.workspaceId === workspaceId && !canonical.archivedAt
 
   return (
     <>
       {loadError}
-      {isElsewhere ? (
+      {elsewhere ? (
         <EmptyState
           title={canonical.name}
           inset='page'
           action={
-            <Chip
+            <ChipLink
               variant='primary'
-              onClick={() =>
-                openInternalLink(`/workspace/${canonical.workspaceId}/w/${workflowId}`)
-              }
+              href={workspaceResourcePath({
+                workspaceId: elsewhere,
+                type: 'workflow',
+                id: workflowId,
+              })}
+              target={internalLinkTarget()}
             >
               Open in its workspace
-            </Chip>
+            </ChipLink>
           }
         />
       ) : isOpening ? (
@@ -696,7 +857,7 @@ interface EmbeddedFolderProps {
 }
 
 function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
-  const openInternalLink = useOpenInternalLink()
+  const openResource = useOpenResource()
   const folders = useFolders(workspaceId)
   const workflows = useWorkflows(workspaceId)
   const folderList = readableData(folders)
@@ -728,11 +889,84 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
             key={w.id}
             leading={<WorkflowIcon />}
             title={w.name}
-            onOpen={() => openInternalLink(`/workspace/${workspaceId}/w/${w.id}`)}
+            onOpen={() => openResource({ workspaceId, type: 'workflow', id: w.id })}
           />
         ))}
       </Section>
     </div>
+  )
+}
+
+const FILE_FOLDER_LIST_PARAMS = { sortBy: 'name', sortOrder: 'asc' } as const
+
+/** A Files folder: its files by name, each opening in its own tab. */
+function EmbeddedFileFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
+  const openResource = useOpenResource()
+  const folders = useWorkspaceFileFolders(workspaceId)
+  const files = useWorkspaceFileList(
+    workspaceId,
+    workspaceFileListParams({ ...FILE_FOLDER_LIST_PARAMS, folderId })
+  )
+  const folder = readableData(folders)?.find((f) => f.id === folderId)
+  const fileList = readableData(files)?.files ?? []
+
+  if (folders.isPending || files.isPending) return <ResourceLoading label='Loading folder…' />
+
+  const loadErrors = (
+    <>
+      {folders.error && <QueryLoadError query={folders} fallback="Couldn't load folders" />}
+      {files.error && <QueryLoadError query={files} fallback="Couldn't load files" />}
+    </>
+  )
+
+  if (!folder) {
+    return readableData(folders) ? <EmptyState title='Folder not found' inset='page' /> : loadErrors
+  }
+
+  return (
+    <div className='flex h-full flex-col overflow-y-auto px-4 py-2.5 md:px-page-inline'>
+      {loadErrors}
+      <Section label={folder.name} size='sm' bleed empty='No files in this folder'>
+        {fileList.map((file) => {
+          const FileIcon = getDocumentIcon(file.type, file.name)
+          return (
+            <ActivityRow
+              density='regular'
+              key={file.id}
+              leading={<FileIcon />}
+              title={file.name}
+              onOpen={() => openResource({ workspaceId, type: 'file', id: file.id })}
+            />
+          )
+        })}
+      </Section>
+    </div>
+  )
+}
+
+interface IntegrationCardProps {
+  workspaceId: string
+  blockType: string
+}
+
+/** An integration's page is a settings surface, so the panel names it and links to it. */
+function IntegrationCard({ workspaceId, blockType }: IntegrationCardProps) {
+  const integration = INTEGRATION_METADATA.find((candidate) => candidate.type === blockType)
+  if (!integration) return <EmptyState title='Integration not found' inset='page' />
+  return (
+    <EmptyState
+      title={integration.name}
+      inset='page'
+      action={
+        <ChipLink
+          variant='primary'
+          href={workspaceResourcePath({ workspaceId, type: 'integration', id: integration.slug })}
+          target={internalLinkTarget()}
+        >
+          Open integration
+        </ChipLink>
+      }
+    />
   )
 }
 

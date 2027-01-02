@@ -1,7 +1,16 @@
 'use client'
 
-import { type ComponentProps, memo, type ReactNode, useCallback, useRef } from 'react'
-import { cn, toast } from '@sim/emcn'
+import {
+  type ComponentProps,
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
+import { cn, tabStripTabId, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
@@ -18,11 +27,15 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/chat-panel-layout'
 import { useMothershipResources } from '@/app/workspace/[workspaceId]/home/components/mothership-resources-context'
 import type { BrowserPanelOverlayController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion'
-import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
-import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/generic-resource-content'
-import { SearchResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/search-resource-content'
-import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
-import { TerminalSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session'
+import {
+  createResourceHistory,
+  type ResourceHistory,
+  type ResourceHistoryEntry,
+  resourceHistoryKey,
+  ResourceLocationBar,
+  ResourcePaneScope,
+  useResourceHistoryEntries,
+} from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-pane'
 import { getResourceConfig } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import {
   ResourceUnavailable,
@@ -35,6 +48,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/home/types'
 import {
   EmbeddedProjectFile,
+  rendersWithoutWorkspace,
   ResourceContent,
   ResourceOpenAction,
   ResourceTabs,
@@ -130,6 +144,17 @@ export const MothershipView = memo(function MothershipView({
   const activeWorkspaceId = active ? getChatResourceWorkspaceId(active, workspaceId) : workspaceId
   const browserOverlayControllerRef = useRef<BrowserPanelOverlayController | null>(null)
   const { removeResource, selectResource } = useMothershipResources()
+  const [history] = useState(createResourceHistory)
+  const activeTab = active ? resourceHistoryKey(chatId, active) : ''
+  const entries = useResourceHistoryEntries(history, activeTab)
+  const current = entries[entries.length - 1]
+  const stripId = useId()
+  const panelId = `${stripId}-panel`
+
+  useEffect(() => {
+    history.retain(new Set(resources.map((resource) => resourceHistoryKey(chatId, resource))))
+  }, [history, resources, chatId])
+
   const openTerminal = useCallback(() => {
     void openTerminalTab(desktopScopeId, selectResource).catch(() =>
       toast.error("Couldn't open terminal")
@@ -188,6 +213,8 @@ export const MothershipView = memo(function MothershipView({
           resources={resources}
           activeId={active ? getChatResourceSelectionId(active) : null}
           activityIds={activityResourceIds}
+          idPrefix={stripId}
+          panelId={panelId}
           actions={
             active && activeWorkspaceId
               ? (title) => (
@@ -196,6 +223,8 @@ export const MothershipView = memo(function MothershipView({
                     resource={active}
                     title={title}
                     organizationId={organizationId}
+                    subpath={current.subpath}
+                    urlStore={current.urlStore}
                   />
                 )
               : undefined
@@ -205,13 +234,27 @@ export const MothershipView = memo(function MothershipView({
           panelControls={
             <ChatPanelControls
               fullscreen={isFullscreen}
-              onToggleFullscreen={onToggleFullscreen}
+              // Full screen has nothing to show on an empty panel but the empty line.
+              onToggleFullscreen={active ? onToggleFullscreen : undefined}
               onClose={onClose}
             />
           }
         />
         {notice}
+        {active && (
+          <ResourceLocationBar
+            history={history}
+            tab={activeTab}
+            entries={entries}
+            resourceTitle={active.title || getResourceConfig(active.type).label}
+          />
+        )}
         <div
+          id={panelId}
+          role={active ? 'tabpanel' : undefined}
+          aria-labelledby={
+            active ? tabStripTabId(stripId, getChatResourceSelectionId(active)) : undefined
+          }
           className={cn(
             'relative min-h-0 flex-1 overflow-hidden',
             RESOURCE_MAX_CONTENT_GUTTER_CLASS
@@ -256,15 +299,15 @@ export const MothershipView = memo(function MothershipView({
               </div>
             )
           })}
-          {active?.type === 'sources' && (
-            <SourcesResourceContent resource={active} chatId={chatId} />
-          )}
-          {active && active.type !== 'sources' && !isPersistentPanel(active) && (
+          {active && !isPersistentPanel(active) && (
             <ScopedResourceContent
               workspaceId={activeWorkspaceId}
               organizationId={organizationId}
+              chatId={chatId}
               desktopScopeId={desktopScopeId}
               resource={active}
+              history={history}
+              entry={current}
               onSummarize={onSummarize}
               onTableViewContextChange={onTableViewContextChange}
               previewSession={previewForActive}
@@ -274,61 +317,41 @@ export const MothershipView = memo(function MothershipView({
               onNotFound={removeResource}
             />
           )}
-          {!active && <EmptyState title='No resource open' inset='page' />}
+          {!active && <EmptyState title='No resource open' inset='panel' />}
         </div>
       </div>
     </ChatPanelContent>
   )
 })
 
-type ScopedResourceContentProps = Omit<ComponentProps<typeof ResourceContent>, 'workspaceId'> & {
+type ScopedResourceContentProps = Omit<
+  ComponentProps<typeof ResourceContent>,
+  'workspaceId' | 'subpath' | 'addsToChat'
+> & {
   workspaceId?: string
   organizationId?: string
-  desktopScopeId: string
-  onSummarize: (message: string, filters: WorkspaceSearchFilters) => void
-  /** Registers the active browser's targeted renderer-overlay handshake. */
-  onBrowserOverlayControllerChange?: (controller: BrowserPanelOverlayController | null) => void
-  /** Opens a terminal tab from a blank browser tab's page; without it the page offers none. */
-  onOpenTerminal?: () => void
+  /** The tab's history and current location; the kept-mounted desktop panels have none. */
+  history?: ResourceHistory
+  entry?: ResourceHistoryEntry
 }
 
 /**
- * Renders a resource in its scope. Search, generic, project files and the live browser and
- * terminal need no workspace; everything else renders under the resource's workspace, loaded as its
- * host in organization chat. Organization chat's composer takes no added context, so a live page or
- * shell there offers none. Memoized so the kept-mounted browser and terminal skip the panel's
- * re-renders.
+ * Renders a resource in its scope. Kinds that need no workspace render as they are; project files
+ * read through their project; everything else renders under the resource's workspace, loaded as its
+ * host in organization chat, inside the pane that keeps its links in the panel. Organization chat's
+ * composer takes no added context, so a live page or shell there offers none. Memoized so the
+ * kept-mounted browser and terminal skip the panel's re-renders.
  */
 const ScopedResourceContent = memo(function ScopedResourceContent({
   workspaceId,
   organizationId,
-  desktopScopeId,
-  onSummarize,
-  onBrowserOverlayControllerChange,
-  onOpenTerminal,
+  history,
+  entry,
   ...props
 }: ScopedResourceContentProps) {
   const { resource, visible = true } = props
-  switch (resource.type) {
-    case 'search':
-      return <SearchResourceContent resource={resource} onSummarize={onSummarize} />
-    case 'generic':
-      return <GenericResourceContent />
-    case 'browser':
-      return (
-        <BrowserSession
-          scopeId={desktopScopeId}
-          visible={visible}
-          addsToChat={!organizationId}
-          onOverlayControllerChange={onBrowserOverlayControllerChange}
-          onOpenTerminal={onOpenTerminal}
-        />
-      )
-    case 'terminal':
-      return (
-        <TerminalSession scopeId={desktopScopeId} visible={visible} addsToChat={!organizationId} />
-      )
-  }
+  if (rendersWithoutWorkspace(resource.type))
+    return <ResourceContent {...props} workspaceId='' addsToChat={!organizationId} />
   if (resource.type === 'file' && resource.owner?.entityType === 'project')
     return (
       <EmbeddedProjectFile
@@ -338,7 +361,29 @@ const ScopedResourceContent = memo(function ScopedResourceContent({
       />
     )
   if (!workspaceId) return <ResourceUnavailable noun={getResourceConfig(resource.type).noun} />
-  if (!organizationId) return <ResourceContent workspaceId={workspaceId} {...props} />
+  const content = (
+    <ResourceContent
+      key={entry?.key}
+      {...props}
+      workspaceId={workspaceId}
+      subpath={entry?.subpath}
+    />
+  )
+  const inPane =
+    history && entry ? (
+      <ResourcePaneScope
+        history={history}
+        chatId={props.chatId}
+        resource={resource}
+        workspaceId={workspaceId}
+        entry={entry}
+      >
+        {content}
+      </ResourcePaneScope>
+    ) : (
+      content
+    )
+  if (!organizationId) return inPane
   return (
     <ResourceWorkspaceHost
       workspaceId={workspaceId}
@@ -347,7 +392,7 @@ const ScopedResourceContent = memo(function ScopedResourceContent({
       isFileViewer={resource.type === 'file'}
       noun={getResourceConfig(resource.type).noun}
     >
-      <ResourceContent workspaceId={workspaceId} {...props} />
+      {inPane}
     </ResourceWorkspaceHost>
   )
 })

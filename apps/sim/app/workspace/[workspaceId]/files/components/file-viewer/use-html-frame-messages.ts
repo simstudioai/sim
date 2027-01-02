@@ -1,7 +1,7 @@
 'use client'
 
 import { type RefObject, useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 
 /** How long browsers treat a click as recent (HTML's transient activation). */
 const CLICK_LIFETIME_MS = 5_000
@@ -50,7 +50,7 @@ export function useHtmlFrameMessages({
   iframeRef,
   documentHtml,
 }: UseHtmlFrameMessagesProps): boolean {
-  const router = useRouter()
+  const router = useResourceRouter()
   const [blockedDocument, setBlockedDocument] = useState<string | null>(null)
   const lastHostInputAtRef = useRef(0)
   const lastAppLinkAtRef = useRef(0)

@@ -22,13 +22,13 @@ interface ResourceWorkspaceHostProps {
   workflowId?: string
   isFileViewer?: boolean
   inline?: boolean
-  /** What the resource is, in lower case, for the no-access line ("table"). */
+  /** What the resource is, in lower case, for the unavailable line ("table"). */
   noun?: string
   children: ReactNode
 }
 
 function unavailableMessage(noun = 'resource') {
-  return `No access to this ${noun}`
+  return `This ${noun} is unavailable`
 }
 
 interface ResourceUnavailableProps {

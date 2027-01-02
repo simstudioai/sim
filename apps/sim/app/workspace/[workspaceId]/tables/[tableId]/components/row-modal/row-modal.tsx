@@ -16,7 +16,6 @@ import {
 import { createLogger } from '@sim/logger'
 import { resolveCurrencyCode } from '@sim/table-cells/currency'
 import { formatCount } from '@sim/utils/formatting'
-import { useParams } from 'next/navigation'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import type { ColumnDefinition, TableInfo, TableRow } from '@/lib/table'
@@ -24,6 +23,7 @@ import { getColumnId } from '@/lib/table/column-keys'
 import { columnTypeOf } from '@/lib/table/column-types'
 import { isEmptyCellValue } from '@/lib/table/deps'
 import { todayAtTtlOffset, ttlValueFromPicker, ttlValueToPickerParts } from '@/lib/table/ttl-picker'
+import { useResourceWorkspaceId } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { toastTimezoneEditBlocked } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
 import type { RowInsertTarget } from '@/app/workspace/[workspaceId]/tables/[tableId]/types'
 import { type TimezoneState, useTimezoneState } from '@/hooks/queries/general-settings'
@@ -129,8 +129,7 @@ export function RowModal({
   insertAt,
   onSuccess,
 }: RowModalProps) {
-  const params = useParams()
-  const workspaceId = params.workspaceId as string
+  const workspaceId = useResourceWorkspaceId()
   const tableId = table.id
 
   const schema = table?.schema

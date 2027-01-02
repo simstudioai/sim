@@ -6,6 +6,7 @@ import { Checkbox, cn, textLinkClass, Tooltip } from '@sim/emcn'
 import { Globe } from '@sim/emcn/icons'
 import { parse } from 'tldts'
 import { Favicon } from '@/components/favicon'
+import { matchWorkspaceResourcePath } from '@/lib/resources'
 import type { RowExecutionMetadata, SelectOption } from '@/lib/table'
 import { columnTypeOf } from '@/lib/table/column-types'
 import { StatusText } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
@@ -14,7 +15,7 @@ import type { TimezoneState } from '@/hooks/queries/general-settings'
 import { storageToDisplay } from '../../../utils'
 import { resolveSelectOptions, SelectPill } from '../../select-field'
 import type { DisplayColumn } from '../types'
-import { SimResourceCell, type SimResourceType } from './sim-resource-cell'
+import { isSimResourceType, SimResourceCell, type SimResourceType } from './sim-resource-cell'
 
 export type CellRenderKind =
   // Workflow-output cells
@@ -39,7 +40,6 @@ export type CellRenderKind =
       workspaceId: string
       resourceType: SimResourceType
       resourceId: string
-      href: string
     }
   | { kind: 'text'; text: string }
   // Universal fallback
@@ -172,14 +172,19 @@ function resolveSimResourceKind(
   currentWorkspaceId: string | undefined
 ): Extract<CellRenderKind, { kind: 'sim-resource' }> | null {
   if (!currentWorkspaceId) return null
-  const resource = extractSimResourceInfo(text)
-  if (!resource || resource.workspaceId !== currentWorkspaceId) return null
+  const location = matchWorkspaceResourcePath(text)
+  if (
+    !location ||
+    location.workspaceId !== currentWorkspaceId ||
+    location.subpath ||
+    !isSimResourceType(location.type)
+  )
+    return null
   return {
     kind: 'sim-resource',
-    workspaceId: resource.workspaceId,
-    resourceType: resource.resourceType,
-    resourceId: resource.resourceId,
-    href: resource.href,
+    workspaceId: location.workspaceId,
+    resourceType: location.type,
+    resourceId: location.id,
   }
 }
 
@@ -221,43 +226,6 @@ function extractUrlInfo(text: string): { href: string; domain: string } | null {
     return { href: `https://${trimmed}`, domain: trimmed }
   }
   return null
-}
-
-/** Maps a workspace route section to the sim resource kind it addresses. */
-const SIM_RESOURCE_SECTIONS: Record<string, SimResourceType> = {
-  w: 'workflow',
-  tables: 'table',
-  knowledge: 'knowledge',
-  files: 'file',
-}
-
-/**
- * Recognizes a `/workspace/{id}/{section}/{resourceId}` URL (absolute or
- * relative) pointing to a sim resource and returns its descriptor. The href is
- * the pathname so the link stays within the current deployment. Returns null
- * for anything that isn't a single-segment resource route.
- */
-function extractSimResourceInfo(
-  text: string
-): { workspaceId: string; resourceType: SimResourceType; resourceId: string; href: string } | null {
-  const trimmed = text.trim()
-  if (!trimmed) return null
-  let pathname: string
-  if (/^https?:\/\//i.test(trimmed)) {
-    try {
-      pathname = new URL(trimmed).pathname
-    } catch {
-      return null
-    }
-  } else if (trimmed.startsWith('/')) {
-    pathname = trimmed.split(/[?#]/)[0]
-  } else {
-    return null
-  }
-  const match = pathname.match(/^\/workspace\/([^/]+)\/(w|tables|knowledge|files)\/([^/]+)\/?$/)
-  if (!match) return null
-  const [, workspaceId, section, resourceId] = match
-  return { workspaceId, resourceType: SIM_RESOURCE_SECTIONS[section], resourceId, href: pathname }
 }
 
 interface CellRenderProps {
@@ -425,7 +393,6 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
           workspaceId={kind.workspaceId}
           resourceType={kind.resourceType}
           resourceId={kind.resourceId}
-          href={kind.href}
           isEditing={isEditing}
         />
       )
