@@ -67,7 +67,12 @@ export function SourcesResourceContent({ resource, chatId }: SourcesResourceCont
           fallback="Couldn't load sources"
         />
       )}
-      <Section label='Sources' size='sm' bleed empty={failed ? null : 'No sources for this response'}>
+      <Section
+        label='Sources'
+        size='sm'
+        bleed
+        empty={failed ? null : 'No sources for this response'}
+      >
         {sources.map((source) => (
           <SourceCard key={source.url} source={source} />
         ))}

@@ -45,8 +45,7 @@ export function PreviewToolbar({ onFind, navigation, zoom }: PreviewToolbarProps
   const hosted = useFileControlsHosted()
   /** A single page or slide has nowhere to go, so it draws no page controls. */
   const pageNavigation = (edge?: 'start') =>
-    navigation &&
-    navigation.total > 1 && <PreviewNavigationControls {...navigation} edge={edge} />
+    navigation && navigation.total > 1 && <PreviewNavigationControls {...navigation} edge={edge} />
   if (hosted) {
     return (
       <FileControls>

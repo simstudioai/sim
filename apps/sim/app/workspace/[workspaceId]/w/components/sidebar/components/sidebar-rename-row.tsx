@@ -5,8 +5,10 @@ import {
   useRenameFocusReturn,
 } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 
-interface SidebarRenameInputProps
-  extends Omit<ComponentPropsWithRef<'input'>, 'children' | 'type' | 'disabled' | 'readOnly'> {
+interface SidebarRenameInputProps extends Omit<
+  ComponentPropsWithRef<'input'>,
+  'children' | 'type' | 'disabled' | 'readOnly'
+> {
   /**
    * The rename is being saved: the field turns read-only and busy but keeps focus, so a refused
    * save leaves the person in the field and a finished one hands focus back to the row.

@@ -69,9 +69,7 @@ export function OrganizationAccountInviteModal({
       onEmailsChange={handleEmailsChange}
       error={
         deliveryError ??
-        (invite.error
-          ? getUserFacingErrorMessage(invite.error, "Couldn't send requests")
-          : null)
+        (invite.error ? getUserFacingErrorMessage(invite.error, "Couldn't send requests") : null)
       }
       pending={invite.isPending}
       canSubmit={canSubmit}

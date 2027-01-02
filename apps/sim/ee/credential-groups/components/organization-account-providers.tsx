@@ -270,9 +270,7 @@ export function OrganizationAccountProviders({
           availableMcpConnectors={availableMcpConnectors}
           pending={pending}
           error={
-            error
-              ? getUserFacingErrorMessage(error, "Couldn't update integrations")
-              : undefined
+            error ? getUserFacingErrorMessage(error, "Couldn't update integrations") : undefined
           }
           onClose={() => setCatalogOpen(false)}
           onAdd={addProvider}

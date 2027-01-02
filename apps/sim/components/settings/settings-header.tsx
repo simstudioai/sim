@@ -465,9 +465,7 @@ export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps
               />
             </div>
           )}
-          <HeaderSlotsContext.Provider value={slots}>
-            {children}
-          </HeaderSlotsContext.Provider>
+          <HeaderSlotsContext.Provider value={slots}>{children}</HeaderSlotsContext.Provider>
         </div>
       </div>
     </div>

@@ -29,7 +29,7 @@ export function HomeHeaderRow({ children }: HomeHeaderRowProps) {
     <div
       className={cn(
         RESOURCE_HEADER_CLASSES.content,
-        'overflow-hidden [scrollbar-gutter:stable] lg:pr-[max(var(--resource-header-fixed-reserve),var(--spacing-page-inline))] lg:pl-page-inline'
+        '[scrollbar-gutter:stable] overflow-hidden lg:pr-[max(var(--resource-header-fixed-reserve),var(--spacing-page-inline))] lg:pl-page-inline'
       )}
     >
       <div className='mx-auto flex w-full max-w-home min-w-0 items-center gap-1'>{children}</div>
