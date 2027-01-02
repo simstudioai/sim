@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useMemo, useSyncExternalStore } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { Button, cn } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { getChatResourceSelectionId } from '@/lib/mothership/resources/types'
@@ -20,9 +20,13 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-pane/resource-history'
 import type { MothershipResource } from '@/app/workspace/[workspaceId]/home/types'
 
-/** The history key of a chat's tab: tabs of another chat never share a stack. */
-export function resourceHistoryKey(chatId: string | undefined, resource: MothershipResource) {
-  return `${chatId ?? ''}\u0000${getChatResourceSelectionId(resource)}`
+/**
+ * The history key of a tab: its selection id, which stays put when a new chat is given its id.
+ * Another chat's tabs never share a stack, because the panel drops the stacks of tabs it no longer
+ * shows.
+ */
+export function resourceHistoryKey(resource: MothershipResource) {
+  return getChatResourceSelectionId(resource)
 }
 
 /** The tab's locations, oldest first; re-renders only when that tab's stack changes. */
@@ -36,12 +40,25 @@ export function useResourceHistoryEntries(
 
 interface ResourcePaneScopeProps {
   history: ResourceHistory
-  chatId?: string
   resource: MothershipResource
+  /** The panel's open tabs, so a link to a log already open activates its tab. */
+  openResources: readonly MothershipResource[]
   workspaceId: string
   /** The tab's current location. */
   entry: ResourceHistoryEntry
   children: ReactNode
+}
+
+/**
+ * The log tab already open for a run. A link names a log by its run while a tab the agent opened
+ * may hold its storage row, so without this the link would add the same log as a second tab. Any
+ * other resource's tab has one id and `addResource` finds it.
+ */
+function findOpenLog(
+  openResources: readonly MothershipResource[],
+  executionId: string
+): MothershipResource | undefined {
+  return openResources.find((open) => open.type === 'log' && open.executionId === executionId)
 }
 
 /**
@@ -50,20 +67,25 @@ interface ResourcePaneScopeProps {
  */
 export function ResourcePaneScope({
   history,
-  chatId,
   resource,
+  openResources,
   workspaceId,
   entry,
   children,
 }: ResourcePaneScopeProps) {
   const { addResource } = useMothershipResources()
   const openInternalLink = useOpenInternalLink()
-  const tab = resourceHistoryKey(chatId, resource)
+  const openResourcesRef = useRef(openResources)
+  useEffect(() => {
+    openResourcesRef.current = openResources
+  }, [openResources])
+  const { type, id, executionId } = resource
+  const tab = resourceHistoryKey(resource)
   const pane = useMemo<ResourcePane>(
     () => ({
       workspaceId,
       navigate: (href, options) => {
-        const destination = paneDestination(resource, workspaceId, href)
+        const destination = paneDestination({ type, id, executionId }, workspaceId, href)
         if (destination.kind === 'leave') {
           openInternalLink(href)
           return
@@ -72,20 +94,21 @@ export function ResourcePaneScope({
           history.navigate(tab, destination, options)
           return
         }
-        const { type, id, subpath, query } = destination.location
-        const opened: MothershipResource = {
-          type,
-          id,
+        const { subpath, query, ...location } = destination.location
+        const opened: MothershipResource = (location.type === 'log' &&
+          findOpenLog(openResourcesRef.current, location.id)) || {
+          type: location.type,
+          id: location.id,
           title: '',
-          workspaceId: destination.location.workspaceId,
-          ...(type === 'log' ? { executionId: id } : {}),
+          workspaceId: location.workspaceId,
+          ...(location.type === 'log' ? { executionId: location.id } : {}),
         }
-        history.navigate(resourceHistoryKey(chatId, opened), { subpath, query })
+        history.navigate(resourceHistoryKey(opened), { subpath, query })
         addResource(opened)
       },
       setLocationLabel: (label) => history.setLabel(tab, entry.key, label),
     }),
-    [workspaceId, resource, history, tab, chatId, entry.key, addResource, openInternalLink]
+    [workspaceId, type, id, executionId, history, tab, entry.key, addResource, openInternalLink]
   )
   return (
     <ResourcePaneProvider pane={pane}>

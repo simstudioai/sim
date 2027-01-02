@@ -52,6 +52,8 @@ import {
   ResourceContent,
   ResourceOpenAction,
   ResourceTabs,
+  resourceTabTitle,
+  useResourceNameLookup,
 } from './components'
 
 /**
@@ -145,15 +147,16 @@ export const MothershipView = memo(function MothershipView({
   const browserOverlayControllerRef = useRef<BrowserPanelOverlayController | null>(null)
   const { removeResource, selectResource } = useMothershipResources()
   const [history] = useState(createResourceHistory)
-  const activeTab = active ? resourceHistoryKey(chatId, active) : ''
+  const activeTab = active ? resourceHistoryKey(active) : ''
+  const nameLookup = useResourceNameLookup(workspaceId, resources)
   const entries = useResourceHistoryEntries(history, activeTab)
   const current = entries[entries.length - 1]
   const stripId = useId()
   const panelId = `${stripId}-panel`
 
   useEffect(() => {
-    history.retain(new Set(resources.map((resource) => resourceHistoryKey(chatId, resource))))
-  }, [history, resources, chatId])
+    history.retain(new Set(resources.map(resourceHistoryKey)))
+  }, [history, resources])
 
   const openTerminal = useCallback(() => {
     void openTerminalTab(desktopScopeId, selectResource).catch(() =>
@@ -246,7 +249,7 @@ export const MothershipView = memo(function MothershipView({
             history={history}
             tab={activeTab}
             entries={entries}
-            resourceTitle={active.title || getResourceConfig(active.type).label}
+            resourceTitle={resourceTabTitle(active, nameLookup)}
           />
         )}
         <div
@@ -308,6 +311,7 @@ export const MothershipView = memo(function MothershipView({
               resource={active}
               history={history}
               entry={current}
+              openResources={resources}
               onSummarize={onSummarize}
               onTableViewContextChange={onTableViewContextChange}
               previewSession={previewForActive}
@@ -324,6 +328,8 @@ export const MothershipView = memo(function MothershipView({
   )
 })
 
+const NO_RESOURCES: readonly MothershipResource[] = []
+
 type ScopedResourceContentProps = Omit<
   ComponentProps<typeof ResourceContent>,
   'workspaceId' | 'subpath' | 'addsToChat'
@@ -333,6 +339,7 @@ type ScopedResourceContentProps = Omit<
   /** The tab's history and current location; the kept-mounted desktop panels have none. */
   history?: ResourceHistory
   entry?: ResourceHistoryEntry
+  openResources?: readonly MothershipResource[]
 }
 
 /**
@@ -347,6 +354,7 @@ const ScopedResourceContent = memo(function ScopedResourceContent({
   organizationId,
   history,
   entry,
+  openResources = NO_RESOURCES,
   ...props
 }: ScopedResourceContentProps) {
   const { resource, visible = true } = props
@@ -373,8 +381,8 @@ const ScopedResourceContent = memo(function ScopedResourceContent({
     history && entry ? (
       <ResourcePaneScope
         history={history}
-        chatId={props.chatId}
         resource={resource}
+        openResources={openResources}
         workspaceId={workspaceId}
         entry={entry}
       >

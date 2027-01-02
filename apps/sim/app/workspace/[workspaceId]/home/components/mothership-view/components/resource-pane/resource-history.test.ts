@@ -106,6 +106,18 @@ describe('pane destination', () => {
     })
   })
 
+  it('drops a path below a resource whose panel view shows none', () => {
+    const table = { type: 'table' as const, id: 't-1' }
+    expect(paneDestination(table, 'ws', '/workspace/ws/tables/t-1/rows/r-1?sort=name')).toEqual({
+      kind: 'within',
+      query: 'sort=name',
+    })
+    expect(paneDestination(kb, 'ws', '/workspace/ws/tables/t-1/rows/r-1')).toEqual({
+      kind: 'open',
+      location: { workspaceId: 'ws', type: 'table', id: 't-1' },
+    })
+  })
+
   it.each([
     '/workspace/ws/knowledge',
     '/workspace/ws/skills/s-1',

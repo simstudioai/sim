@@ -43,6 +43,7 @@ import { useFolders } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
 import { useOwnerWorkflowLists, useWorkflows } from '@/hooks/queries/workflows'
+import { useWorkspaceFileFolders } from '@/hooks/queries/workspace-file-folders'
 import { useWorkspaceFileLookups } from '@/hooks/queries/workspace-files'
 import { useSettledTerminalCommands } from '@/hooks/use-settled-terminal-commands'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
@@ -138,7 +139,7 @@ const NO_RESOURCE_NAMES = new Map<string, string>()
  * when there are no tabs to label — a chat with no open resources must not
  * fetch four workspace-wide lists. Files resolve by id, only the open tabs'.
  */
-function useResourceNameLookup(
+export function useResourceNameLookup(
   workspaceId: string | undefined,
   resources: MothershipResource[]
 ): Map<string, string> {
@@ -182,6 +183,9 @@ function useResourceNameLookup(
   const { data: folders } = useFolders(workspaceId ?? '', {
     enabled: enabled && Boolean(workspaceId),
   })
+  const { data: fileFolders } = useWorkspaceFileFolders(workspaceId ?? '', 'active', {
+    enabled: resources.some((resource) => resource.type === 'filefolder'),
+  })
 
   return useMemo(() => {
     if (!enabled) return NO_RESOURCE_NAMES
@@ -196,8 +200,34 @@ function useResourceNameLookup(
     for (const file of filesById.values()) map.set(`file:${file.id}`, file.name)
     for (const kb of knowledgeBases ?? []) map.set(`knowledgebase:${kb.id}`, kb.name)
     for (const folder of folders ?? []) map.set(`folder:${folder.id}`, folder.name)
+    for (const folder of fileFolders ?? []) map.set(`filefolder:${folder.id}`, folder.name)
     return map
-  }, [enabled, workflows, tables, filesById, knowledgeBases, folders, ownedWorkflows, owners])
+  }, [
+    enabled,
+    workflows,
+    tables,
+    filesById,
+    knowledgeBases,
+    folders,
+    fileFolders,
+    ownedWorkflows,
+    owners,
+  ])
+}
+
+/**
+ * A workspace resource's tab title: its live name, else the title it was opened with, else its
+ * kind (a tab opened from a link knows only its id).
+ */
+export function resourceTabTitle(
+  resource: MothershipResource,
+  nameLookup: ReadonlyMap<string, string>
+): string {
+  return (
+    nameLookup.get(`${resource.type}:${resource.id}`)?.trim() ||
+    resource.title.trim() ||
+    getResourceConfig(resource.type).label
+  )
 }
 
 interface ResourceTabsProps {
@@ -301,10 +331,8 @@ export function ResourceTabs({
             ? browserTitles.get(resource.id)
             : terminal
               ? terminalTabTitle(terminal, settledCommands)
-              : nameLookup.get(`${resource.type}:${resource.id}`)
-          )?.trim() ||
-          resource.title.trim() ||
-          getResourceConfig(resource.type).label,
+              : undefined
+          )?.trim() || resourceTabTitle(resource, nameLookup),
         // A shell's label is a basename, and it may be running something it is
         // not naming yet, so hovering identifies the directory and program.
         ...(terminal ? { tooltip: terminalTooltip(terminal) } : {}),
