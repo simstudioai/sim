@@ -630,7 +630,7 @@ export function AssistantActionReviewStatus({
       <QueryLoadError inline query={message.receiptQuery} fallback="Couldn't load action history" />
     )
   if (!awaitingApproval) return fallback
-  return <ActivityStatus label={`${title} · Request expired`} isActive={false} />
+  return <ActivityStatus label={`${title} · Request no longer active`} isActive={false} />
 }
 
 interface ReviewAvailabilityProps {
