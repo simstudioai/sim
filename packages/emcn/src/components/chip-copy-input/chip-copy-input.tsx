@@ -18,6 +18,7 @@
  */
 import * as React from 'react'
 import { cn } from '../../lib/cn'
+import { assignRef } from '../../lib/ref'
 import { ChipInput, type ChipInputProps } from '../chip-input/chip-input'
 import { CopyButton } from '../copy-button/copy-button'
 import { overflowTextFadeClass } from '../overflow-text/overflow-text'
@@ -46,8 +47,7 @@ export const ChipCopyInput = React.forwardRef<HTMLInputElement, ChipCopyInputPro
     const inputRef = React.useCallback(
       (node: HTMLInputElement | null) => {
         measureRef(node)
-        if (typeof ref === 'function') ref(node)
-        else if (ref) ref.current = node
+        assignRef(ref, node)
       },
       [measureRef, ref]
     )

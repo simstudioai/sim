@@ -27,6 +27,7 @@ import { MENU_STYLES } from '#menu-styles'
 import { OverlayPresence } from '../../hooks/use-overlay-presence'
 import { Check, ChevronRight, Circle, Minus, Search } from '../../icons'
 import { cn } from '../../lib/cn'
+import { assignRef } from '../../lib/ref'
 import { InsideModalContext } from '../modal/modal'
 import { OverflowText, type OverflowTextProps } from '../overflow-text/overflow-text'
 import { POPOVER_ANIMATION_CLASSES } from '../popover/animation'
@@ -576,8 +577,7 @@ const DropdownMenuSearchInput = React.forwardRef<
   const setRefs = React.useCallback(
     (node: HTMLInputElement | null) => {
       internalRef.current = node
-      if (typeof ref === 'function') ref(node)
-      else if (ref) ref.current = node
+      assignRef(ref, node)
     },
     [ref]
   )

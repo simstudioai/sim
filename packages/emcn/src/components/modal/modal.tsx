@@ -22,6 +22,7 @@ import { usePathname } from 'next/navigation'
 import { flushSync } from 'react-dom'
 import { OverlayPresence } from '../../hooks/use-overlay-presence'
 import { cn } from '../../lib/cn'
+import { assignRef } from '../../lib/ref'
 import { isClearingSearchField, isSearchFieldTarget } from '../search-field/search-field'
 import { focusFirstTextInput, focusFirstTextInputIn } from './auto-focus'
 
@@ -552,8 +553,7 @@ const ModalContent = React.forwardRef<
     const setContentRef = React.useCallback(
       (node: React.ElementRef<typeof DialogPrimitive.Content> | null) => {
         contentRef.current = node
-        if (typeof ref === 'function') ref(node)
-        else if (ref) ref.current = node
+        assignRef(ref, node)
       },
       [ref]
     )
