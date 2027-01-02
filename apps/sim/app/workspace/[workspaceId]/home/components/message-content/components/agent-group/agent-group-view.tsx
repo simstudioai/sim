@@ -32,6 +32,7 @@ import type { ToolCallItemProps } from '@/app/workspace/[workspaceId]/home/compo
 import { useToolCallTitle } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-call-title'
 import {
   getActivityAttentionKey,
+  isBrowserTakeoverRecap,
   needsToolInput,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-interactions'
 import {
@@ -285,7 +286,8 @@ export function AgentGroupView({
         item.type !== 'tool' ||
         item.data.status === ToolCallStatus.error ||
         item.data.status === ToolCallStatus.rejected ||
-        needsToolInput(item.data)
+        needsToolInput(item.data) ||
+        isBrowserTakeoverRecap(item.data)
     )
 
   return (

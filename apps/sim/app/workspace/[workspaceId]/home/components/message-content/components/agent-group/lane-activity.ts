@@ -8,17 +8,25 @@ import type {
   AgentGroupItem,
   NestedAgentGroup,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/agent-group-view'
-import { needsToolInput } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-interactions'
+import {
+  isBrowserTakeoverRecap,
+  needsToolInput,
+} from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-interactions'
 import { type ToolCallData, ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 
 /** Keep answers and interactions in the transcript, outside collapsible tool history. */
 function isStandaloneItem(item: AgentGroupItem, standaloneToolIds?: ReadonlySet<string>): boolean {
-  return item.type !== 'tool' || standaloneToolIds?.has(item.data.id) || needsToolInput(item.data)
+  return (
+    item.type !== 'tool' ||
+    standaloneToolIds?.has(item.data.id) ||
+    needsToolInput(item.data) ||
+    isBrowserTakeoverRecap(item.data)
+  )
 }
 
 /** Interactions render as their own cards, so they never hold a lane's live indicator. */
 function canHoldIndicator(tool: ToolCallData, standaloneToolIds?: ReadonlySet<string>): boolean {
-  return !standaloneToolIds?.has(tool.id) && !needsToolInput(tool)
+  return !standaloneToolIds?.has(tool.id) && !needsToolInput(tool) && !isBrowserTakeoverRecap(tool)
 }
 
 /** A run of consecutive calls the main lane renders together, as one activity group. */

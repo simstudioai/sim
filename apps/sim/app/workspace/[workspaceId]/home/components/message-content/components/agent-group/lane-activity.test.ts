@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentGroupItem } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/agent-group-view'
-import { getLaneLiveIndicator } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/lane-activity'
+import {
+  getLaneLiveIndicator,
+  splitMainLane,
+} from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/lane-activity'
 import type { ToolCallData } from '@/app/workspace/[workspaceId]/home/types'
 
 function call(id: string, toolName: string, extra: Partial<ToolCallData> = {}): AgentGroupItem {
@@ -54,5 +57,16 @@ describe('getLaneLiveIndicator', () => {
     expect(liveId([call('a', 'read'), call('s', 'search_workspace')])).toBe('s')
     expect(liveId([call('a', 'read'), call('b', 'read', { status: 'error' })])).toBeUndefined()
     expect(liveId([call('a', 'read')], false)).toBeUndefined()
+  })
+})
+
+describe('splitMainLane', () => {
+  it("keeps an older chat's finished browser takeover out of the run around it", () => {
+    const entries = splitMainLane([
+      call('a', 'read'),
+      call('t', 'browser_request_takeover', { params: { reason: 'Sign in' } }),
+      call('b', 'read'),
+    ])
+    expect(entries.map((entry) => entry.type)).toEqual(['run', 'item', 'run'])
   })
 })

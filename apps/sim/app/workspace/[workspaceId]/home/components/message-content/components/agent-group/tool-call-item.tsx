@@ -1,4 +1,6 @@
 import { type ReactNode, useMemo } from 'react'
+import { OverflowText } from '@sim/emcn'
+import { isPlainRecord } from '@sim/utils/object'
 import { AssistantActionReviewStatus } from '@/components/assistant-actions'
 import { ActivityStatus, type ActivityStatusProps } from '@/components/ui/activity-status'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
@@ -11,11 +13,13 @@ import { getReadTargetBlock } from '@/lib/mothership/tools/client/read-block'
 import { extractStreamingStringArgument } from '@/lib/mothership/tools/streaming-args'
 import { waitForUserReason } from '@/lib/mothership/tools/wait-for-user'
 import { useToolCallTitle } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-call-title'
+import { isBrowserTakeoverRecap } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-interactions'
 import { ToolPermissionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-permission-card'
 import {
   TerminalHandoffCard,
   WaitForUserCard,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/wait-for-user-card'
+import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 import {
   getToolIcon,
   resolveToolDisplayState,
@@ -50,6 +54,27 @@ interface ToolActivityPresentation extends ActivityStatusProps {
 function stringParam(params: Record<string, unknown> | undefined, key: string): string {
   const value = params?.[key]
   return typeof value === 'string' ? value : ''
+}
+
+interface BrowserTakeoverRecapProps {
+  reason: string
+  output: unknown
+}
+
+/** A finished browser takeover from an older chat: the agent's reason and how the user answered. */
+function BrowserTakeoverRecap({ reason, output }: BrowserTakeoverRecapProps) {
+  const instruction = isPlainRecord(output) ? output.userInstruction : undefined
+  const answer = typeof instruction === 'string' && instruction.trim() ? instruction.trim() : 'Done'
+  return (
+    <InteractionCard
+      title={reason.trim() || 'Waiting for you in the browser'}
+      actions={
+        <OverflowText label={answer} className='max-w-[50%] text-sm text-[var(--text-muted)]' />
+      }
+    >
+      {null}
+    </InteractionCard>
+  )
 }
 
 /** Reads a field out of the terminal tool's nested `args` object. */
@@ -148,6 +173,10 @@ export function ToolCallItem({
         output={result?.output}
       />
     )
+  }
+
+  if (isBrowserTakeoverRecap({ toolName, status })) {
+    return <BrowserTakeoverRecap reason={stringParam(params, 'reason')} output={result?.output} />
   }
 
   if (isTerminalHandoff) {
