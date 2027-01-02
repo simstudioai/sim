@@ -28,7 +28,10 @@ import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import type { OrganizationHomeWidget } from '@/stores/organization-home/store'
 
 /** The Home widgets that read the viewer's own connected accounts. */
-export const ACCOUNT_WIDGETS = ['Email', 'Calendar'] as const satisfies readonly OrganizationHomeWidget[]
+export const ACCOUNT_WIDGETS = [
+  'Email',
+  'Calendar',
+] as const satisfies readonly OrganizationHomeWidget[]
 
 export type AccountWidget = (typeof ACCOUNT_WIDGETS)[number]
 

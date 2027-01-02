@@ -48,8 +48,8 @@ import {
   isArchiveFileName,
 } from '@/lib/uploads/utils/file'
 import {
-  fileBrowserTypeLabel,
   type FileBrowserSize,
+  fileBrowserTypeLabel,
   isFileBrowserSize,
   isFileBrowserType,
 } from '@/lib/workspace-files/browser'
@@ -77,8 +77,8 @@ import {
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import {
-  OwnerFilterSection,
   ownerFilterLabel,
+  OwnerFilterSection,
   useWorkspaceOwners,
 } from '@/app/workspace/[workspaceId]/components/resource/components/owner-filter'
 import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
