@@ -4379,7 +4379,7 @@ export function useChat(
             }
             return consumedByTranscript
           }
-          if (requestChatId) rollbackOptimisticSend()
+          rollbackOptimisticSend()
           /** An explicit rejection never admitted a run, so there is nothing to reconnect. */
           setError({
             title: "Couldn't send message",
@@ -4391,8 +4391,8 @@ export function useChat(
             streamTerminal: response.status < 500,
             ...(streamTargetChatId ? { targetChatId: streamTargetChatId } : {}),
           })
-          /** A new chat has no queue to return to, so it keeps showing the message. */
-          return requestChatId ? refusedSend(response.status) : consumedByTranscript
+          /** Back to its queue, a new chat's included, for the user to send again or remove. */
+          return refusedSend(response.status)
         }
 
         if (queuedSendHandoff) {
