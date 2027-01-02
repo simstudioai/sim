@@ -1,7 +1,13 @@
 'use client'
 
 import { type ComponentPropsWithoutRef, forwardRef, memo, useCallback, useRef } from 'react'
-import { cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
+import {
+  assignRef,
+  cn,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  useScrollEdges,
+} from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import { MemoizedCommandItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
@@ -65,8 +71,7 @@ export const CommandFadedList = forwardRef<HTMLDivElement, CommandListProps>(
     const setRefs = useCallback(
       (node: HTMLDivElement | null) => {
         listRef.current = node
-        if (typeof ref === 'function') ref(node)
-        else if (ref) ref.current = node
+        assignRef(ref, node)
       },
       [ref]
     )
