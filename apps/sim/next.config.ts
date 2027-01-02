@@ -64,6 +64,7 @@ const nextConfig: NextConfig = {
     'e2b',
     '@daytona/sdk',
     '@kubernetes/client-node',
+    '@boxd-sh/sdk',
     '@earendil-works/pi-ai',
     '@earendil-works/pi-coding-agent',
     /**

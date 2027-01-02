@@ -144,6 +144,7 @@ Two exceptions. The NVIDIA device-plugin DaemonSet rendered when `ollama.gpu.ena
 | **isolated-vm** (default) | V8 isolate in a Node child worker inside the app container, sharing its network namespace and filesystem. JavaScript without imports only |
 | **E2B** or **Daytona** | Remote sandbox per execution at the provider; needs outbound access to it |
 | **Kubernetes** | Pod per sandbox in a dedicated namespace on your cluster, under a microVM or gVisor RuntimeClass, with default-deny ingress, egress to the public internet only, and no ServiceAccount token. Shared-kernel `runc` is refused unless `SANDBOX_K8S_ALLOW_UNISOLATED=true` |
+| **boxd** | Remote microVM per execution, created isolated: no access to the org's other machines and no metadata endpoint |
 
 Configuration, the required immutable images, and the entitlement are in [Code sandboxes](/platform/self-hosting/sandboxes).
 
