@@ -1517,6 +1517,7 @@ export function useChat(
       }
       if (
         options?.replaceHomeHistory &&
+        surfaceMountedRef.current &&
         !selectedChatId &&
         !workflowIdRef.current &&
         typeof window !== 'undefined'
@@ -3800,6 +3801,8 @@ export function useChat(
       }
       /** Whether this send follows a Stop of the turn before it, rather than just queueing behind it. */
       const followsStop = Boolean(pendingStop || queuedSendHandoff?.stopRequired)
+      /** The queue this send came from, followed if a new chat's queue moves to its chat. */
+      const entryChatKey = chatKeyRef.current
 
       let consumedByTranscript = false
       let sendReachedServer = false
@@ -4065,6 +4068,12 @@ export function useChat(
                 },
               })
               if (!stopped.settled) throw new Error('The previous response is still stopping')
+            }
+            /* The user left this chat, or the surface, while the Stop settled. The message
+               goes back to its own chat's queue rather than out into whatever is shown now. */
+            if (!surfaceMountedRef.current || liveQueueKey(entryChatKey) !== chatKeyRef.current) {
+              rollbackOptimisticSend()
+              return { userMessageId, reason: 'stop-failed', admissionUnknown }
             }
             if (queuedSendHandoff) {
               queuedSendHandoff = { ...queuedSendHandoff, stopRequired: false }
