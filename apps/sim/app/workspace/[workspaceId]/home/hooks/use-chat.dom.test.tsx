@@ -2544,6 +2544,63 @@ describe('useChat remount send recovery', () => {
     expect(state.postBodies).toHaveLength(1)
   })
 
+  /**
+   * A message queued during a Stop waits on it. Send now on a second message during that Stop
+   * cannot stop it again and hands that message back, but must leave the first one's turn alone:
+   * once the Stop settles it streams with its Stop button showing.
+   */
+  it('keeps Stop on the turn a queued message starts after a Send now during the same Stop', async () => {
+    const history: MothershipChatHistory = {
+      id: 'chat-send-now-during-stop',
+      mode: 'agent',
+      title: 'Send now',
+      messages: [],
+      activeStreamId: null,
+      resources: [],
+    }
+    mockRequestJson.mockImplementation(() => Promise.resolve({ chat: history }))
+    state.postBehavior = 'task'
+    let releasePersistence = () => {}
+    const persistenceGate = new Promise<void>((resolve) => {
+      releasePersistence = resolve
+    })
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/api/mothership/chat/stop')) await persistenceGate
+      return fetchStub(input, init)
+    })
+    const { getResult } = renderUseChatInChat(history.id, history)
+    await act(async () => {
+      void getResult().sendMessage('Long task')
+    })
+    await waitFor(() => state.liveStream !== undefined)
+    let stopping: Promise<void> = Promise.resolve()
+    await act(async () => {
+      stopping = getResult().stopGeneration()
+      await getResult().sendMessage('Queued during the Stop')
+      await getResult().sendMessage('Sent now during the Stop')
+    })
+    const sentNow = allQueuedMessages().find(
+      (message) => message.content === 'Sent now during the Stop'
+    )
+    if (!sentNow) throw new Error('The Send-now message is missing')
+    await act(async () => {
+      await getResult().sendNow(sentNow.id)
+    })
+    await act(async () => {
+      releasePersistence()
+      await stopping
+    })
+    await waitFor(() => state.postBodies.length >= 2)
+    await act(async () => {
+      await sleep(100)
+    })
+    expect(state.postBodies.map((body) => body.message)).toEqual([
+      'Long task',
+      'Queued during the Stop',
+    ])
+    expect(getResult().isSending).toBe(true)
+  })
+
   /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
   it('stops reconnecting once the stream refuses the viewer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
