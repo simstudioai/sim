@@ -20,6 +20,8 @@ interface DependentFieldSelectorProps {
   value: string
   onChange: (value: string) => void
   title: string
+  /** Sets `aria-required` on the picker, for a field the sync can't run without. */
+  required?: boolean
 }
 
 /**
@@ -36,6 +38,7 @@ export function DependentFieldSelector({
   value,
   onChange,
   title,
+  required = false,
 }: DependentFieldSelectorProps) {
   const selectorContext = useMemo<SelectorContext>(() => {
     const ctx: SelectorContext = {}
@@ -86,6 +89,7 @@ export function DependentFieldSelector({
 
   return (
     <ChipCombobox
+      aria-required={required || undefined}
       className='w-full'
       options={comboboxOptions}
       value={value || undefined}

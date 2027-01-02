@@ -29,6 +29,7 @@ interface ReferenceInputProps {
    */
   blockId: string
   'aria-label'?: string
+  'aria-required'?: boolean
 }
 
 /**
@@ -48,6 +49,7 @@ export function ReferenceInput({
   workspaceId,
   blockId,
   'aria-label': ariaLabel,
+  'aria-required': ariaRequired,
 }: ReferenceInputProps) {
   // One ref for both branches: the dropdowns anchor to whichever element is mounted, and only
   // ever call `focus`/`setSelectionRange`, which input and textarea share.
@@ -113,6 +115,7 @@ export function ReferenceInput({
     onKeyDown: handleKeyDown,
     placeholder,
     'aria-label': ariaLabel,
+    'aria-required': ariaRequired,
   }
 
   return (

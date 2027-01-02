@@ -263,6 +263,7 @@ function DependentSelector({
             value={value}
             onChange={setValue}
             aria-label={field.title}
+            aria-required={field.required || undefined}
           />
         )
       case 'textarea':
@@ -329,6 +330,7 @@ function DependentSelector({
         )
       }
       title={field.title}
+      required={field.required}
     />
   )
 }
