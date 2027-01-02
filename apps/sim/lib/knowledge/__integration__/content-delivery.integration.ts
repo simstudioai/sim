@@ -63,6 +63,7 @@ import {
   bindKnowledgeDocumentFieldSecretProvenance,
   classifyKnowledgeDocumentMetadata,
   createKnowledgeDocumentSourceValue,
+  importKnowledgeSearchResultSecretProvenance,
   replaceKnowledgeDocumentSecretProvenanceInTx,
   replaceKnowledgeEmbeddingSecretProvenanceInTx,
 } from '@/lib/knowledge/secret-provenance'
@@ -170,6 +171,37 @@ async function seedChunk(
       replaceKnowledgeEmbeddingSecretProvenanceInTx(tx, id, content, provenance)
     )
   return id
+}
+
+/** Runs `read` and measures the inline originals that queries returned to the application. */
+async function countInlineOriginalBytes<T>(read: () => Promise<T>) {
+  let bytes = 0
+  let maxPerQuery = 0
+  const execute = PostgresJsPreparedQuery.prototype.execute
+  const measure = vi
+    .spyOn(PostgresJsPreparedQuery.prototype, 'execute')
+    .mockImplementation(async function (this: typeof PostgresJsPreparedQuery.prototype, values) {
+      const rows = await execute.call(this, values)
+      if (Array.isArray(rows)) {
+        let originals = 0
+        for (const row of rows) {
+          if (!isRecordLike(row)) continue
+          const value = row.fileUrl
+          if (typeof value === 'string' && value.startsWith('data:')) {
+            bytes += Buffer.byteLength(value)
+            originals += 1
+          }
+        }
+        maxPerQuery = Math.max(maxPerQuery, originals)
+      }
+      return rows
+    })
+  try {
+    const result = await read()
+    return { result, bytes, maxPerQuery }
+  } finally {
+    measure.mockRestore()
+  }
 }
 
 async function exportedBundle(human = false) {
@@ -316,7 +348,7 @@ describe('knowledge content delivery', () => {
     }
   )
 
-  it('classifies a mixed metadata page without materializing multiple inline originals together', async () => {
+  it('classifies a mixed metadata page without loading any inline original', async () => {
     const content = 'inline source content '.repeat(8192)
     const legacy = await seedDocument({ content })
     const clean = await seedDocument({ content, provenance: { status: 'exact', entries: [] } })
@@ -335,49 +367,20 @@ describe('knowledge content delivery', () => {
         bindKnowledgeDocumentFieldSecretProvenance(exact, 'tag1', SECRET)
       )
     )
-    const originalBytes = Buffer.byteLength(
-      `data:text/plain;base64,${Buffer.from(content).toString('base64')}`
+    const { result, bytes } = await countInlineOriginalBytes(() =>
+      classifyKnowledgeDocumentMetadata([legacy.id, clean.id, unknown.id, tracked.id])
     )
-    let peakOriginalBytes = 0
-    const execute = PostgresJsPreparedQuery.prototype.execute
-    const measure = vi
-      .spyOn(PostgresJsPreparedQuery.prototype, 'execute')
-      .mockImplementation(async function (this: typeof PostgresJsPreparedQuery.prototype, values) {
-        const rows = await execute.call(this, values)
-        if (Array.isArray(rows)) {
-          let bytes = 0
-          for (const row of rows) {
-            if (!isRecordLike(row)) continue
-            const value = row.fileUrl
-            if (typeof value === 'string' && value.startsWith('data:'))
-              bytes += Buffer.byteLength(value)
-          }
-          peakOriginalBytes = Math.max(peakOriginalBytes, bytes)
-        }
-        return rows
-      })
-    try {
-      const result = await classifyKnowledgeDocumentMetadata([
-        legacy.id,
-        clean.id,
-        unknown.id,
-        tracked.id,
-      ])
-      expect(result.get(legacy.id)).toEqual({ status: 'exact', entries: [] })
-      expect(result.get(clean.id)).toEqual({ status: 'exact', entries: [] })
-      expect(result.get(unknown.id)).toEqual({ status: 'unknown' })
-      expect(result.get(tracked.id)).toMatchObject({
-        status: 'exact',
-        entries: [{ name: 'FIXTURE_TOKEN' }],
-      })
-      expect(peakOriginalBytes).toBeGreaterThan(0)
-      expect(peakOriginalBytes).toBeLessThanOrEqual(originalBytes)
-    } finally {
-      measure.mockRestore()
-    }
+    expect(result.get(legacy.id)).toEqual({ status: 'exact', entries: [] })
+    expect(result.get(clean.id)).toEqual({ status: 'exact', entries: [] })
+    expect(result.get(unknown.id)).toEqual({ status: 'unknown' })
+    expect(result.get(tracked.id)).toMatchObject({
+      status: 'exact',
+      entries: [{ name: 'FIXTURE_TOKEN' }],
+    })
+    expect(bytes).toBe(0)
   })
 
-  it('streams chunk pages without reloading the tracked inline original for each page', async () => {
+  it('streams chunk pages without loading the tracked inline original', async () => {
     const content = 'inline original content '.repeat(4096)
     const doc = await seedDocument({ content, provenance: { status: 'exact', entries: [] } })
     await db.insert(embedding).values(
@@ -405,36 +408,102 @@ describe('knowledge content delivery', () => {
         input: { knowledgeBaseId: ids.knowledgeBaseId, vectors: true },
       })
     )
-    const originalBytes = Buffer.byteLength(
-      `data:text/plain;base64,${Buffer.from(content).toString('base64')}`
-    )
-    let loadedOriginalBytes = 0
-    const execute = PostgresJsPreparedQuery.prototype.execute
-    const measure = vi
-      .spyOn(PostgresJsPreparedQuery.prototype, 'execute')
-      .mockImplementation(async function (this: typeof PostgresJsPreparedQuery.prototype, values) {
-        const rows = await execute.call(this, values)
-        if (Array.isArray(rows)) {
-          for (const row of rows) {
-            if (!isRecordLike(row)) continue
-            const value = row.fileUrl
-            if (typeof value === 'string' && value.startsWith('data:'))
-              loadedOriginalBytes += Buffer.byteLength(value)
-          }
-        }
-        return rows
-      })
-    try {
-      const exported: string[] = []
-      for await (const chunk of bundle.chunks(doc.id)) exported.push(chunk.content)
-      expect(exported).toHaveLength(101)
-      expect(exported[0]).toBe(content)
-      expect(exported.at(-1)).toBe('public exported chunk 100')
-      expect(loadedOriginalBytes).toBeGreaterThan(0)
-      expect(loadedOriginalBytes).toBeLessThanOrEqual(originalBytes)
-    } finally {
-      measure.mockRestore()
+    const { result: exported, bytes } = await countInlineOriginalBytes(async () => {
+      const contents: string[] = []
+      for await (const chunk of bundle.chunks(doc.id)) contents.push(chunk.content)
+      return contents
+    })
+    expect(exported).toHaveLength(101)
+    expect(exported[0]).toBe(content)
+    expect(exported.at(-1)).toBe('public exported chunk 100')
+    expect(bytes).toBe(0)
+  })
+
+  describe('search result provenance for inline originals', () => {
+    async function seedTracked(fileUrl: string) {
+      const doc = await seedDocument()
+      const [row] = await db
+        .update(document)
+        .set({ fileUrl, tag1: SECRET, number1: 1.5, date1: new Date('2026-01-02T03:04:05.678Z') })
+        .where(eq(document.id, doc.id))
+        .returning()
+      await db.transaction((tx) =>
+        replaceKnowledgeDocumentSecretProvenanceInTx(
+          tx,
+          doc.id,
+          createKnowledgeDocumentSourceValue(row),
+          bindKnowledgeDocumentFieldSecretProvenance(exact, 'tag1', SECRET)
+        )
+      )
+      return doc
     }
+
+    /** Leaves the sidecar bound to the earlier source; the row trigger alone would untrack it. */
+    async function makeStale(id: string, change: Partial<typeof document.$inferInsert>) {
+      await db.update(document).set(change).where(eq(document.id, id))
+      await db.update(document).set({ secretProvenanceVersion: 1 }).where(eq(document.id, id))
+    }
+
+    async function searchProvenance(...docs: { id: string; chunkId: string; content: string }[]) {
+      const { result, ...loaded } = await countInlineOriginalBytes(() =>
+        importKnowledgeSearchResultSecretProvenance({
+          registry: new ResolvedSecretTraceRegistry([], {
+            userId: ids.aliceId,
+            workspaceId: ids.workspaceId,
+          }),
+          results: docs.map((doc) => ({
+            id: doc.chunkId,
+            documentId: doc.id,
+            content: doc.content,
+          })),
+        })
+      )
+      const provenances = docs.map((doc) => result.documentMetadata[doc.id]?.provenance)
+      return { provenance: provenances[0], provenances, ...loaded }
+    }
+
+    const inlineFile = `data:text/plain;base64,${Buffer.from('original '.repeat(8192)).toString('base64')}`
+    const boundSecret = { status: 'exact', entries: [{ name: 'FIXTURE_TOKEN' }] }
+
+    it('reads an untracked document as exact without loading its original', async () => {
+      const { provenance, bytes } = await searchProvenance(await seedDocument())
+      expect(provenance).toEqual({ status: 'exact', entries: [] })
+      expect(bytes).toBe(0)
+    })
+
+    it.each([
+      ['base64', inlineFile],
+      ['non-ASCII', 'data:text/plain,caf\u00e9 \u{1f600}'],
+    ])('reads a matching %s original as exact without loading it', async (_, fileUrl) => {
+      const { provenance, bytes } = await searchProvenance(await seedTracked(fileUrl))
+      expect(provenance).toMatchObject(boundSecret)
+      expect(bytes).toBe(0)
+    })
+
+    it('reads matching originals that JSON escapes as exact, loading one at a time', async () => {
+      const docs = []
+      for (const text of ['say "hi"', 'back\\slash', 'line\nbreak'])
+        docs.push(await seedTracked(`data:text/plain,${text}`))
+      const { provenances, bytes, maxPerQuery } = await searchProvenance(...docs)
+      expect(provenances).toMatchObject([boundSecret, boundSecret, boundSecret])
+      expect(bytes).toBeGreaterThan(0)
+      expect(maxPerQuery).toBe(1)
+    })
+
+    it.each([
+      ['original', { fileUrl: `${inlineFile}AAAA` }],
+      ['metadata', { tag2: 'edited' }],
+    ])('reads a document whose %s changed since it was recorded as unknown', async (_, change) => {
+      const doc = await seedTracked(inlineFile)
+      await makeStale(doc.id, change)
+      expect((await searchProvenance(doc)).provenance).toEqual({ status: 'unknown' })
+    })
+
+    it('reads an original replaced by its own JSON-escaped text as unknown', async () => {
+      const doc = await seedTracked('data:text/plain,"')
+      await makeStale(doc.id, { fileUrl: 'data:text/plain,\\"' })
+      expect((await searchProvenance(doc)).provenance).toEqual({ status: 'unknown' })
+    })
   })
 
   it('keeps stored search totals and continuation while withholding only unsafe documents', async () => {
