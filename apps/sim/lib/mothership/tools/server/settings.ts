@@ -328,6 +328,21 @@ const NAVIGATION_LABELS: Record<MothershipSettingsScope, ReadonlyMap<string, str
   ),
 }
 
+/**
+ * Every section's page must have a navigation item. Both sides are static, so a missing one fails
+ * when this module loads (in CI) rather than failing the Assistant's settings list at runtime.
+ */
+for (const [scope, sections] of Object.entries(settingsSections) as [
+  MothershipSettingsScope,
+  readonly SettingsSection[],
+][]) {
+  for (const { uiSection } of sections) {
+    if (uiSection && !NAVIGATION_LABELS[scope].has(uiSection)) {
+      throw new Error(`Settings section "${uiSection}" has no ${scope} navigation item`)
+    }
+  }
+}
+
 /** The sidebar label of the settings page a section opens, so the Assistant names pages as people see them. */
 function navigationLabel(scope: MothershipSettingsScope, uiSection: string): string {
   const label = NAVIGATION_LABELS[scope].get(uiSection)
