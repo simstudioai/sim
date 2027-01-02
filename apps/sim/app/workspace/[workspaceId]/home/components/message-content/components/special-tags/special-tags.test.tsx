@@ -197,6 +197,7 @@ describe('CredentialDisplay link tag', () => {
       onContinue = vi.fn()
       vi.spyOn(toast, 'error').mockImplementation(() => 'toast-id')
       vi.spyOn(toast, 'success').mockImplementation(() => 'toast-id')
+      vi.spyOn(toast, 'warning').mockImplementation(() => 'toast-id')
       vi.stubGlobal(
         'fetch',
         vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true }), { status: 200 }))

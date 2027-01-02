@@ -1,1 +1,1 @@
-export { getMothershipUseChatOptions, getWorkflowCopilotUseChatOptions, useChat } from './use-chat'
+export { getWorkflowCopilotUseChatOptions, useChat } from './use-chat'
