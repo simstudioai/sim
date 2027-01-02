@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
   useTransition,
 } from 'react'
@@ -160,6 +161,26 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
     return () => window.removeEventListener(MOTHERSHIP_NEW_CHAT_EVENT, claimNewChat)
   }, [])
 
+  const rootRef = useRef<HTMLDivElement>(null)
+  const pickedFromTabsRef = useRef(false)
+  /**
+   * Each mode draws its own tabs, and the one left behind goes inert with the tab that had focus.
+   * After a switch made from the tabs, the new mode's current tab takes focus back, unless the mode
+   * already moved it somewhere (Search focuses its field).
+   */
+  useEffect(() => {
+    if (!pickedFromTabsRef.current) return
+    pickedFromTabsRef.current = false
+    const focused = document.activeElement
+    if (focused && focused !== document.body && !focused.closest('[inert]')) return
+    const tabs = rootRef.current?.querySelectorAll<HTMLElement>(
+      '[aria-label="Home modes"] [aria-current="page"]'
+    )
+    Array.from(tabs ?? [])
+      .find((tab) => !tab.closest('[inert]'))
+      ?.focus()
+  }, [activeMode])
+
   if ((activeMode === 'agent' || activeMode === 'assistant') && !opened[activeMode])
     setOpened((current) => ({ ...current, [activeMode]: true }))
 
@@ -173,6 +194,7 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
   /** Only a search view the person picks becomes their default; links and Summarize never change it. */
   const pickMode = (next: HomeMode) => {
     if (next !== 'agent') BrowserStorage.setItem(preferenceKey, next)
+    pickedFromTabsRef.current = true
     changeMode(next)
   }
   /** Starts over in `mode`: a fresh conversation, or Search with no query or filters. */
@@ -267,7 +289,10 @@ export function OrganizationHome({ userId, userName, chat }: OrganizationHomePro
     )
   return (
     <div className='h-full min-h-0 min-w-0 bg-[var(--bg)] pt-[var(--workspace-content-title-bar-inset)]'>
-      <div className='flex h-full min-h-0 min-w-0 flex-col [--workspace-content-title-bar-inset:0px]'>
+      <div
+        ref={rootRef}
+        className='flex h-full min-h-0 min-w-0 flex-col [--workspace-content-title-bar-inset:0px]'
+      >
         {conversation('agent')}
         {conversation('assistant')}
         {!activeMode && <HomeFallback />}
