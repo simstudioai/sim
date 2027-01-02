@@ -4,4 +4,4 @@ export {
   ResourceOpenAction,
   rendersWithoutWorkspace,
 } from './resource-content'
-export { ResourceTabs } from './resource-tabs'
+export { ResourceTabs, resourceTabTitle, useResourceNameLookup } from './resource-tabs'

@@ -108,6 +108,12 @@ export function createResourceHistory(): ResourceHistory {
   }
 }
 
+/**
+ * The resources whose panel view renders a location below the resource (a knowledge base's
+ * document). Any other resource's view ignores one, so a path below it is not somewhere to go.
+ */
+const SUBPATH_RESOURCE_TYPES: ReadonlySet<WorkspaceResourceType> = new Set(['knowledgebase'])
+
 /** Where an href followed from inside a panel tab goes. */
 type PaneDestination =
   | { kind: 'within'; subpath?: readonly string[]; query?: string }
@@ -124,8 +130,11 @@ export function paneDestination(
   workspaceId: string,
   href: string
 ): PaneDestination {
-  const location = matchWorkspaceResourcePath(href)
-  if (!location) return { kind: 'leave' }
+  const matched = matchWorkspaceResourcePath(href)
+  if (!matched) return { kind: 'leave' }
+  const { subpath, ...rest } = matched
+  const location: WorkspaceResourceLocation =
+    SUBPATH_RESOURCE_TYPES.has(rest.type) && subpath ? { ...rest, subpath } : rest
   const current = chatResourceLocation(resource, workspaceId)
   if (
     current &&

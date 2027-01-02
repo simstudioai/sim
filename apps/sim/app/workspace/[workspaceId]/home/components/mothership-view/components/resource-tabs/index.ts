@@ -1,1 +1,1 @@
-export { ResourceTabs } from './resource-tabs'
+export { ResourceTabs, resourceTabTitle, useResourceNameLookup } from './resource-tabs'

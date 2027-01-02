@@ -128,6 +128,16 @@ export function useOpenResource() {
 }
 
 /**
+ * Whether {@link useOpenResource} and a {@link ResourceLink} leave for a new browser tab here: on a
+ * full page on the web, not in a pane (a tab beside the chat) or the desktop app (in place). For
+ * the "in new tab" in a control's name.
+ */
+export function useOpensResourceInNewTab(): boolean {
+  const inPane = useInResourcePane()
+  return useInternalLinkTarget() === '_blank' && !inPane
+}
+
+/**
  * The route parameters a resource is scoped by. Inside a pane the route belongs to the chat, not
  * the resource (an organization chat names no workspace), so the pane's workspace stands in.
  */

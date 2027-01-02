@@ -631,7 +631,9 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         className={cn('min-h-0 max-md:overflow-y-auto max-md:overscroll-contain', scrollFadeClass)}
         {...scrollFadeAttributes(controlsEdges)}
       >
-        <div className='grid grid-cols-[2rem_minmax(0,1fr)_2rem_2rem] items-start gap-1.5'>
+        {/* A touch screen widens the button columns to the buttons' centred 44px hit areas, so
+            neighbours never overlap and take each other's taps. */}
+        <div className='grid grid-cols-[2rem_minmax(0,1fr)_2rem_2rem] items-start gap-1.5 max-md:pointer-coarse:grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_2.75rem] max-md:pointer-coarse:[&>button]:justify-self-center'>
           {userPermissions.hasEditRole && (
             <Button
               variant='ghost'

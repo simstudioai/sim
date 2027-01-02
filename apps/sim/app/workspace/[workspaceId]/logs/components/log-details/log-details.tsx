@@ -37,8 +37,8 @@ import { useScopedQueryState } from '@/lib/url-state/panel-url-state'
 import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
 import {
   ResourceLink,
-  useInResourcePane,
   useInternalLinkTarget,
+  useOpensResourceInNewTab,
   useResourceWorkspaceId,
 } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { FileCards } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/file-download'
@@ -143,9 +143,8 @@ export function LogDetailsContent({
   const scrollAreaRef = useRef<HTMLDivElement>(null)
 
   const workspaceId = useResourceWorkspaceId()
-  const inPane = useInResourcePane()
   const linkTarget = useInternalLinkTarget()
-  const opensNewTab = !inPane && linkTarget === '_blank'
+  const opensNewTab = useOpensResourceInNewTab()
   const { canFixInChat, fixInChat } = useFixRunInChat(workspaceId)
 
   const { isCapabilityAllowed } = usePermissionConfig()

@@ -39,7 +39,10 @@ import {
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
 import type { InputFormatField } from '@/lib/workflows/types'
-import { useOpenResource } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
+import {
+  useOpenResource,
+  useOpensResourceInNewTab,
+} from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import {
   RequiredLabel,
   SidebarFieldError,
@@ -155,6 +158,7 @@ export function WorkflowSidebarBody({
   const depOptions = otherColumns.filter((c) => !ownOutputIds.has(getColumnId(c)))
 
   const openResource = useOpenResource()
+  const opensNewTab = useOpensResourceInNewTab()
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>(
     () => existingGroup?.workflowId ?? (config.mode === 'create' ? (config.workflowId ?? '') : '')
   )
@@ -594,7 +598,7 @@ export function WorkflowSidebarBody({
                     </div>
                     {!isEnrichment && (
                       <Chip
-                        aria-label='Open workflow'
+                        aria-label={opensNewTab ? 'Open workflow in new tab' : 'Open workflow'}
                         variant='border-shadow'
                         size='sm'
                         iconOnly
