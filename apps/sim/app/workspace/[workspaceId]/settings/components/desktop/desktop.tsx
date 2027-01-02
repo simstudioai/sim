@@ -23,6 +23,7 @@ import {
   useDesktopPreferences,
   useSetDesktopPreferences,
 } from '@/hooks/queries/desktop-preferences'
+import { useRequireDesktopBridge } from '@/app/workspace/[workspaceId]/settings/hooks/use-require-desktop-bridge'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
 import { useDesktopUpdateState } from '@/hooks/use-desktop-update-state'
 
@@ -44,6 +45,7 @@ const MEETING_SHORTCUT_ROWS: {
 ]
 
 export function Desktop() {
+  useRequireDesktopBridge()
   const desktopPreferences = useDesktopPreferences()
   const preferences = desktopPreferences.data
   const setPreferences = useSetDesktopPreferences()
