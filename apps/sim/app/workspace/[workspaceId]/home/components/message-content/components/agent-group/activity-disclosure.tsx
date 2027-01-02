@@ -50,13 +50,7 @@ export function ActivityDisclosure({
           <span id={headerId} className='flex min-w-0'>
             {header}
           </span>
-          <DisclosureChevron
-            expanded={expanded}
-            className={cn(
-              !expanded &&
-                'opacity-0 group-hover/agent:opacity-100 group-focus-visible/agent:opacity-100 pointer-coarse:opacity-100'
-            )}
-          />
+          <DisclosureChevron expanded={expanded} />
         </button>
       ) : (
         <div className='flex w-full min-w-0 items-center gap-2 text-left'>

@@ -18,10 +18,13 @@ export interface ActivityStatusProps {
   icon?: ReactNode
 }
 
-/** Inline tool status with the shared shimmer while active. */
+/**
+ * Inline tool status with the shared shimmer while active. Not a live region: a chat has one,
+ * `TurnStatus`, so a transcript of tool rows never talks over itself.
+ */
 export function ActivityStatus({ label, isActive, icon }: ActivityStatusProps) {
   return (
-    <span role='status' className={ACTIVITY_ROW_CLASS}>
+    <span className={ACTIVITY_ROW_CLASS}>
       {icon && (
         <span
           aria-hidden='true'
