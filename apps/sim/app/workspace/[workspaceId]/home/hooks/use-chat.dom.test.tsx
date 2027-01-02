@@ -2340,6 +2340,45 @@ describe('useChat remount send recovery', () => {
     }
   })
 
+  /** A session that expired mid-turn cannot reconnect, so the stream is not asked again and again. */
+  it('stops reconnecting once the stream refuses the viewer', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let refusedReads = 0
+      const history: MothershipChatHistory = {
+        id: 'chat-reconnect-refused',
+        mode: 'agent',
+        title: 'Refused',
+        messages: [],
+        activeStreamId: null,
+        resources: [],
+      }
+      mockRequestJson.mockImplementation(() =>
+        Promise.resolve({
+          chat: { ...history, activeStreamId: state.postBodies[0]?.userMessageId ?? null },
+        })
+      )
+      state.postBehavior = 'accept'
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(input).includes('/api/mothership/chat/stream')) return fetchStub(input, init)
+        refusedReads++
+        return Response.json({ error: 'Unauthorized' }, { status: 401 })
+      })
+      const { getResult } = renderUseChatInChat(history.id, history)
+      await act(async () => {
+        void getResult().sendMessage('Keep going')
+      })
+      for (let second = 0; second < 300; second++) {
+        await act(async () => vi.advanceTimersByTimeAsync(1_000))
+      }
+      expect(refusedReads).toBeLessThanOrEqual(3)
+      expect(getResult().isSending).toBe(false)
+      expect(getResult().error?.title).toBe("Couldn't resume response")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   /**
    * After the user leaves and returns once, the return recovery owns the stream for
    * the rest of the turn. When the network then drops, its tail either goes silent
