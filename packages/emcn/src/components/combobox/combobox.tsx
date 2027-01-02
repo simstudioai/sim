@@ -19,8 +19,8 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { MENU_STYLES } from '#menu-styles'
 import { Check, ChevronDown, Search } from '../../icons'
 import { cn } from '../../lib/cn'
-import { selectionSummary } from '../../lib/selection-summary'
 import { isImeKeyEvent } from '../../lib/keyboard'
+import { selectionSummary } from '../../lib/selection-summary'
 import { Button } from '../button/button'
 import {
   chipActiveSurfaceClass,
