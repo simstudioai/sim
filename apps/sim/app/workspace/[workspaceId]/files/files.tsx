@@ -2,11 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Avatar,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
-  type ChipDropdownOption,
   ChipSwitch,
   Folder,
   FolderPlus,
@@ -77,6 +75,11 @@ import {
   useFolderRowDragDrop,
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
+import {
+  OwnerFilterSection,
+  ownerFilterLabel,
+  useWorkspaceOwners,
+} from '@/app/workspace/[workspaceId]/components/resource/components/owner-filter'
 import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import {
   type BreadcrumbItem,
@@ -155,7 +158,6 @@ import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/provide
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/hooks/queries/pinned-items'
 import { usePinnedWorkspaceFiles } from '@/hooks/queries/pinned-workspace-files'
-import { useWorkspaceMembersQuery, type WorkspaceMember } from '@/hooks/queries/workspace'
 import {
   useBulkArchiveWorkspaceFileItems,
   useCreateWorkspaceFileFolder,
@@ -335,17 +337,13 @@ function FilesContent() {
   const foldersResolved = foldersLoaded && !foldersArePlaceholder
   /** Matches `FolderNavigation.foldersSettled`: a trail waiting on folders lets go on failure too. */
   const foldersSettled = foldersResolved || foldersFailed
-  const { data: members, isError: membersFailed } = useWorkspaceMembersQuery(workspaceId)
+  const owners = useWorkspaceOwners(workspaceId)
+  const { membersById } = owners
   const pinnedFileIds = usePinnedIds(workspaceId, 'file')
   // Folders pin under their own resource type, so their pinned set is a separate query.
   const pinnedFolderIds = usePinnedIds(workspaceId, 'folder')
   const pinItem = usePinItem()
   const unpinItem = useUnpinItem()
-  const membersById = useMemo(() => {
-    const map = new Map<string, WorkspaceMember>()
-    for (const member of members ?? []) map.set(member.userId, member)
-    return map
-  }, [members])
   const uploadFileBatch = useUploadWorkspaceFileBatch()
   const createWorkspaceFile = useCreateWorkspaceFile()
   const notifyLimit = useLimitUpgradeToast()
@@ -1826,16 +1824,6 @@ function FilesContent() {
     [openListFolder, hasEditRole, breadcrumbRename.startRename]
   )
 
-  const memberOptions: ChipDropdownOption[] = useMemo(
-    () =>
-      (members ?? []).map((m) => ({
-        value: m.userId,
-        label: m.name,
-        iconElement: <Avatar size='xs' name={m.name} src={m.image} aria-hidden />,
-      })),
-    [members]
-  )
-
   const contextMenuMoveOptions = useMemo<MoveOptionNode[]>(
     () =>
       buildMoveOptionsExcludingSubtrees({
@@ -1903,13 +1891,6 @@ function FilesContent() {
             ] ?? sizeFilter[0])
           : `${sizeFilter.length} selected`
 
-    const uploadedByDisplayLabel =
-      uploadedByFilter.length === 0
-        ? 'All'
-        : uploadedByFilter.length === 1
-          ? (membersById.get(uploadedByFilter[0])?.name ?? '1 member')
-          : `${uploadedByFilter.length} members`
-
     return (
       <ResourceFilterPanel>
         <ResourceFilterSection label='File type'>
@@ -1944,26 +1925,11 @@ function FilesContent() {
             fullWidth
           />
         </ResourceFilterSection>
-        {(memberOptions.length > 0 || membersFailed) && (
-          <ResourceFilterSection
-            label='Owner'
-            unavailableReason={membersFailed ? "Couldn't load members" : undefined}
-          >
-            <ChipDropdown
-              aria-label='Owner'
-              disabled={membersFailed}
-              align='start'
-              options={memberOptions}
-              multiple
-              value={uploadedByFilter}
-              onChange={setUploadedByFilter}
-              displayLabel={uploadedByDisplayLabel}
-              searchable
-              searchPlaceholder='Search members…'
-              fullWidth
-            />
-          </ResourceFilterSection>
-        )}
+        <OwnerFilterSection
+          owners={owners}
+          value={uploadedByFilter}
+          onChange={setUploadedByFilter}
+        />
         {isFilteringFiles && (
           <Chip fullWidth className='justify-center' onClick={clearFileFilters}>
             Clear filters
@@ -1975,8 +1941,7 @@ function FilesContent() {
     typeFilter,
     sizeFilter,
     uploadedByFilter,
-    memberOptions,
-    membersById,
+    owners,
     isFilteringFiles,
     setTypeFilter,
     setSizeFilter,
@@ -2015,11 +1980,10 @@ function FilesContent() {
       tags.push({ label, onRemove: () => setSizeFilter([]) })
     }
     if (uploadedByFilter.length > 0) {
-      const label =
-        uploadedByFilter.length === 1
-          ? `Owner: ${membersById.get(uploadedByFilter[0])?.name ?? '1 member'}`
-          : `Owner: ${uploadedByFilter.length} members`
-      tags.push({ label, onRemove: () => setUploadedByFilter([]) })
+      tags.push({
+        label: `Owner: ${ownerFilterLabel(uploadedByFilter, membersById)}`,
+        onRemove: () => setUploadedByFilter([]),
+      })
     }
     return tags
   }, [
