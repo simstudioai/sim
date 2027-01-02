@@ -316,7 +316,8 @@ function ChipModal({
 }: ChipModalProps) {
   const [busy, setBusy] = React.useState(false)
   const session = React.useRef(0)
-  React.useEffect(() => {
+  // In the commit phase, so no settle can land between the closing commit and the bump.
+  React.useLayoutEffect(() => {
     if (!open) session.current += 1
   }, [open])
   if (!open && busy) setBusy(false)
