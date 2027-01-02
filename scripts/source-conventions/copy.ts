@@ -2492,15 +2492,115 @@ function countSelectedTails(node: Node | undefined): Array<{ node: Node; text: s
   return tails
 }
 
+/** Nodes other than functions that scope the `let`/`const` declared in them. */
+const BLOCK_SCOPES = new Set([
+  'Program',
+  'BlockStatement',
+  'StaticBlock',
+  'SwitchStatement',
+  'CatchClause',
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+])
+
+/** Every name a binding pattern (`x`, `{ a, b: [c] }`, `...rest`, `x = 1`) declares. */
+function patternNames(pattern: Node | null | undefined, names: string[] = []): string[] {
+  if (!pattern) return names
+  if (pattern.type === 'Identifier') names.push(pattern.name as string)
+  else if (pattern.type === 'ObjectPattern') {
+    for (const property of pattern.properties as Node[]) {
+      patternNames(property.type === 'RestElement' ? property : (property.value as Node), names)
+    }
+  } else if (pattern.type === 'ArrayPattern') {
+    for (const element of pattern.elements as Array<Node | null>) patternNames(element, names)
+  } else if (pattern.type === 'AssignmentPattern') patternNames(pattern.left as Node, names)
+  else if (pattern.type === 'RestElement') patternNames(pattern.argument as Node, names)
+  else if (pattern.type === 'TSParameterProperty') patternNames(pattern.parameter as Node, names)
+  return names
+}
+
+/**
+ * The names `scope` declares itself, each mapped to its initializer when it is a plain
+ * `const x = …` and to `undefined` when the value is unknown (a parameter, a destructured name).
+ */
+function scopeBindings(scope: Node): Map<string, Node | undefined> {
+  const bindings = new Map<string, Node | undefined>()
+  const declare = (statement: Node | null | undefined) => {
+    const declaration =
+      statement?.type === 'ExportNamedDeclaration' || statement?.type === 'ExportDefaultDeclaration'
+        ? (statement.declaration as Node | null)
+        : statement
+    if (declaration?.type === 'VariableDeclaration') {
+      for (const declarator of declaration.declarations as Node[]) {
+        const id = declarator.id as Node
+        if (id.type === 'Identifier') {
+          bindings.set(id.name as string, (declarator.init as Node | null) ?? undefined)
+        } else {
+          for (const name of patternNames(id)) bindings.set(name, undefined)
+        }
+      }
+    } else if (
+      (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration') &&
+      declaration.id
+    ) {
+      bindings.set((declaration.id as Node).name as string, undefined)
+    }
+  }
+  if (FUNCTION_NODES.has(scope.type)) {
+    for (const param of scope.params as Node[]) {
+      for (const name of patternNames(param)) bindings.set(name, undefined)
+    }
+  } else if (scope.type === 'CatchClause') {
+    for (const name of patternNames(scope.param as Node | null)) bindings.set(name, undefined)
+  } else if (scope.type === 'ForStatement') declare(scope.init as Node | null)
+  else if (scope.type === 'ForInStatement' || scope.type === 'ForOfStatement') {
+    declare(scope.left as Node)
+  } else if (scope.type === 'SwitchStatement') {
+    for (const branch of scope.cases as Node[]) for (const statement of branch.consequent as Node[]) declare(statement)
+  } else {
+    for (const statement of scope.body as Node[]) declare(statement)
+  }
+  return bindings
+}
+
+/**
+ * {@link walk} that also hands `visit` a lookup resolving a name to the initializer of its
+ * nearest enclosing declaration, so a local shadowed in an inner scope resolves to the inner one.
+ */
+function walkWithScopes(
+  root: Node,
+  visit: (node: Node, resolve: (name: string) => Node | undefined) => void
+): void {
+  const chain: Array<Map<string, Node | undefined>> = []
+  const resolve = (name: string) => {
+    for (let depth = chain.length - 1; depth >= 0; depth--) {
+      if (chain[depth].has(name)) return chain[depth].get(name)
+    }
+    return undefined
+  }
+  const step = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const child of node) step(child)
+      return
+    }
+    const current = node as Node
+    const typed = typeof current.type === 'string'
+    const opens = typed && (BLOCK_SCOPES.has(current.type) || FUNCTION_NODES.has(current.type))
+    if (opens) chain.push(scopeBindings(current))
+    if (typed) visit(current, resolve)
+    for (const [key, value] of Object.entries(current)) {
+      if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue
+      step(value)
+    }
+    if (opens) chain.pop()
+  }
+  step(root)
+}
+
 /** Hand-written picker trigger summaries; see `selection-summary` above. */
 function findSelectionSummaries(file: string, program: Node): Violation[] {
-  const locals = new Map<string, Node>()
-  walk(program, (node) => {
-    const id = node.id as Node | undefined
-    if (node.type === 'VariableDeclarator' && id?.type === 'Identifier' && node.init) {
-      locals.set(id.name as string, node.init as Node)
-    }
-  })
   const flagged = new Set<Node>()
   const violations: Violation[] = []
   const flag = ({ node, text }: { node: Node; text: string }) => {
@@ -2513,7 +2613,7 @@ function findSelectionSummaries(file: string, program: Node): Violation[] {
       detail: `<n> ${text.trim()}`,
     })
   }
-  walk(program, (node) => {
+  walkWithScopes(program, (node, resolve) => {
     const value =
       node.type === 'JSXAttribute' && TRIGGER_TEXT_PROPS.has(jsxAttributeName(node) ?? '')
         ? attributeExpression(node)
@@ -2521,7 +2621,7 @@ function findSelectionSummaries(file: string, program: Node): Violation[] {
           ? (node.value as Node)
           : undefined
     if (!value) return
-    const named = value.type === 'Identifier' ? locals.get(value.name as string) : undefined
+    const named = value.type === 'Identifier' ? resolve(value.name as string) : undefined
     for (const tail of countSelectedTails(named ?? value)) flag(tail)
   })
   for (const tail of countSelectedTails(program)) {

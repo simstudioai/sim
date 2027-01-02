@@ -1705,6 +1705,31 @@ describe('selection-summary', () => {
     expect(lines(COMPONENT, source, 'selection-summary')).toEqual([1, 2, 3, 5])
   })
 
+  it('reads the trigger text a name holds where it is used, not a same-named local elsewhere', () => {
+    const source = [
+      'function Picker() {',
+      '  const label = ids.length > 1 ? `${ids.length} selected` : ids[0]',
+      '  return <Combobox overlayLabel={label} />',
+      '}',
+      'function Bar() {',
+      '  const label = `${count} selected`',
+      '  return <span>{label}</span>',
+      '}',
+      'function Named({ label }: { label: string }) {',
+      '  return <ChipDropdown displayLabel={label} />',
+      '}',
+      'function Nested() {',
+      '  const label = names[0]',
+      '  if (open) {',
+      '    const label = `${rows.length} selected`',
+      '    return <span>{label}</span>',
+      '  }',
+      '  return <Combobox overlayLabel={label} />',
+      '}',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'selection-summary')).toEqual([2])
+  })
+
   it('flags a count with a plural noun and selected anywhere in a UI module', () => {
     const source = 'function serversLabel(n: number) { return `${n} servers selected` }'
     expect(hits(COMPONENT, source, 'selection-summary')).toEqual(['<n> servers selected'])
