@@ -37,9 +37,13 @@ export function SettingsField({
 }: SettingsFieldProps) {
   return (
     <div className='flex flex-col gap-2'>
-      <Label htmlFor={htmlFor} className='leading-5' required={required}>
-        {label}
-      </Label>
+      {htmlFor || required ? (
+        <Label htmlFor={htmlFor} className='leading-5' required={required}>
+          {label}
+        </Label>
+      ) : (
+        <span className='text-sm text-[var(--text-primary)]'>{label}</span>
+      )}
       {typeof children === 'string' ? (
         <p className={cn('text-sm text-[var(--text-primary)]', breakAll && 'break-all')}>
           {children}
