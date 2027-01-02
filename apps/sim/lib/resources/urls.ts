@@ -39,6 +39,14 @@ function queryRoute(section: string, key: string): ResourceRoute {
 }
 
 /**
+ * `/{section}`: a workspace has one of the resource (its dashboard), so the page names no id and
+ * no path parses back to one.
+ */
+function singletonRoute(section: string): ResourceRoute {
+  return { build: () => ({ segments: [section] }), parse: () => null }
+}
+
+/**
  * Parsed in declaration order, so `file` (`files/{id}`) is tried before `filefolder`
  * (`files?folderId=`) and a file's page carrying a stray `folderId` still reads as the file.
  */
@@ -53,8 +61,7 @@ const RESOURCE_ROUTES = {
   integration: segmentRoute('integrations', ['connected']),
   task: segmentRoute('chat'),
   skill: segmentRoute('skills', ['new']),
-  /** A workspace has one dashboard, so its page names no id and no path parses back to one. */
-  dashboard: { build: () => ({ segments: ['dashboards'] }), parse: () => null },
+  dashboard: singletonRoute('dashboards'),
 } as const satisfies Record<string, ResourceRoute>
 
 export type WorkspaceResourceType = keyof typeof RESOURCE_ROUTES
