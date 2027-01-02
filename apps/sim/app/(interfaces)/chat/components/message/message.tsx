@@ -110,21 +110,18 @@ interface ClientChatMessageProps {
 export const ClientChatMessage = memo(function ClientChatMessage({
   message,
 }: ClientChatMessageProps) {
-  const isJsonObject = typeof message.content === 'object' && message.content !== null
-
-  // Answer text is streamed separately from thinking / tool lifecycle events.
-  const cleanTextContent = message.content
+  const text = typeof message.content === 'string' ? message.content : null
   const thinking = message.thinking || null
   const toolCalls = message.toolCalls?.length ? message.toolCalls : null
   const hasContent = hasMessageContent(message)
 
   if (!isMessageVisible(message)) return null
-  const canCopySent = hasContent && !isJsonObject
+  const sentCopyText = hasContent ? text : null
 
   const content =
     message.type === 'user' ? (
       <div
-        className={cn('group/user flex flex-col items-end gap-2', canCopySent ? 'pb-0' : 'pb-6')}
+        className={cn('group/user flex flex-col items-end gap-2', sentCopyText !== null ? 'pb-0' : 'pb-6')}
         data-message-id={message.id}
       >
         {message.attachments && (
@@ -137,19 +134,19 @@ export const ClientChatMessage = memo(function ClientChatMessage({
         {hasContent && (
           <div className={THREAD_USER_BUBBLE_CLASS}>
             <div className='text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-[var(--text-primary)]'>
-              {isJsonObject ? (
+              {text === null ? (
                 <pre className='overflow-x-auto'>{JSON.stringify(message.content, null, 2)}</pre>
               ) : (
-                <span>{message.content as string}</span>
+                <span>{text}</span>
               )}
             </div>
           </div>
         )}
         {/* Copy sits in the turn gap: the 8px gap and its 16px lane are the space a reply leaves. */}
-        {canCopySent && (
+        {sentCopyText !== null && (
           <div className='flex h-4 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
             <CopyButton
-              value={message.content as string}
+              value={sentCopyText}
               label='Copy message'
               size='md'
               className='pointer-coarse:size-11'
@@ -174,15 +171,12 @@ export const ClientChatMessage = memo(function ClientChatMessage({
           )}
           {hasContent && (
             <div className='min-w-0 text-sm [overflow-wrap:anywhere]'>
-              {isJsonObject ? (
+              {text === null ? (
                 <pre className='overflow-x-auto text-[var(--text-primary)]'>
-                  {JSON.stringify(cleanTextContent, null, 2)}
+                  {JSON.stringify(message.content, null, 2)}
                 </pre>
               ) : (
-                <ChatMarkdown
-                  content={cleanTextContent as string}
-                  isStreaming={message.isStreaming}
-                />
+                <ChatMarkdown content={text} isStreaming={message.isStreaming} />
               )}
             </div>
           )}
@@ -202,11 +196,11 @@ export const ClientChatMessage = memo(function ClientChatMessage({
             ))}
           </div>
         )}
-        {message.type === 'assistant' && !isJsonObject && !message.isInitialMessage && (
+        {message.type === 'assistant' && text !== null && !message.isInitialMessage && (
           <div className='flex items-start gap-1'>
             {!message.isStreaming && hasContent && (
               <CopyButton
-                value={() => (cleanTextContent as string) || null}
+                value={() => text || null}
                 label='Copy response'
                 size='md'
                 className='pointer-coarse:size-11'
