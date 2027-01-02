@@ -42,7 +42,7 @@ interface ChipCopyInputProps extends Omit<
  * the field fades at its trailing edge instead of cutting off.
  */
 export const ChipCopyInput = React.forwardRef<HTMLInputElement, ChipCopyInputProps>(
-  ({ value, copyLabel = 'Copy', inputClassName, ...props }, ref) => {
+  ({ value, copyLabel = 'Copy', className, inputClassName, ...props }, ref) => {
     const { ref: measureRef, isOverflowing } = useIsOverflowing<HTMLInputElement>(value)
     const inputRef = React.useCallback(
       (node: HTMLInputElement | null) => {
@@ -57,6 +57,11 @@ export const ChipCopyInput = React.forwardRef<HTMLInputElement, ChipCopyInputPro
         ref={inputRef}
         readOnly
         value={value}
+        // A read-only input draws no caret, so keyboard focus rings the whole field instead.
+        className={cn(
+          'has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-2 has-[input:focus-visible]:outline-[var(--focus-ring)]',
+          className
+        )}
         inputClassName={cn(
           'cursor-default',
           isOverflowing && overflowTextFadeClass,
