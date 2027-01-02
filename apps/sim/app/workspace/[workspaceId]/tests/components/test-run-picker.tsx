@@ -4,7 +4,7 @@ import { Badge, ChipDropdown } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
 import {
-  STATUS_TONE_COLOR,
+  StatusDot,
   StatusText,
   type StatusTone,
 } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
@@ -35,14 +35,14 @@ export function TestRunPicker({ workspaceId, name, detail }: TestRunPickerProps)
       value={shown.id}
       displayLabel={
         <span className='inline-flex min-w-0 items-center gap-2'>
-          <RunDot run={shown} />
+          <StatusDot tone={RUN_TONE[shown.status]} />
           {runLabel(shown, shown.id === latestId)}
         </span>
       }
       onChange={(runId) => selectRun(key, runId === latestId ? null : runId)}
       options={runs.map((run) => ({
         value: run.id,
-        iconElement: <RunDot run={run} />,
+        iconElement: <StatusDot tone={RUN_TONE[run.status]} />,
         label: (
           <span className='flex min-w-0 items-center gap-1.5'>
             <span className='min-w-0 flex-1'>{runLabel(run, run.id === latestId)}</span>
@@ -73,18 +73,4 @@ const RUN_TONE: Record<Run['status'], StatusTone> = {
   running: 'active',
   failed: 'failed',
   error: 'failed',
-}
-
-interface RunDotProps {
-  run: Run
-}
-
-function RunDot({ run }: RunDotProps) {
-  return (
-    <span
-      aria-hidden
-      className='size-2 shrink-0 rounded-full'
-      style={{ backgroundColor: STATUS_TONE_COLOR[RUN_TONE[run.status]] }}
-    />
-  )
 }

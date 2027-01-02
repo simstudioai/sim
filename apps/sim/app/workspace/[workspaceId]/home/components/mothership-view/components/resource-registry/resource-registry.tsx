@@ -20,7 +20,7 @@ import {
 import { toStringOrNull } from '@sim/utils/coerce'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { terminalIdFromResourceId } from '@/lib/terminal/resource-id'
-import { STATUS_TONE_COLOR } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
+import { StatusDot } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { BrowserTabIcon } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry/browser-tab-icon'
 import { TerminalTabIcon } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry/terminal-tab-icon'
 import type {
@@ -109,25 +109,20 @@ function IntegrationDropdownItem({ item }: DropdownItemRenderProps) {
  * A run, not the workflow it ran — the Logs icon is what says so, and it is the
  * same one the sidebar, the search palette, and the resulting chip already use.
  *
- * A run that did not simply succeed carries the same dot `Badge` draws at `sm`,
- * so a status reads identically here and on the logs page. Marking every row
- * would mark nothing, so a plain success gets none.
+ * A run that did not simply succeed carries the same `StatusDot` as the logs
+ * page's status filter. Marking every row would mark nothing, so a plain success
+ * gets none.
  */
 function LogDropdownItem({ item }: DropdownItemRenderProps) {
   const workflowName = toStringOrNull(item.workflowName) ?? item.name
   const time = toStringOrNull(item.time) ?? ''
   const status = getDisplayStatus(toStringOrNull(item.status))
-  const statusColor = status === 'info' ? null : STATUS_TONE_COLOR[STATUS_CONFIG[status].tone]
   return (
     <>
       <Library className='size-4 shrink-0 text-[var(--text-icon)]' />
       <OverflowText label={workflowName} />
-      {statusColor && (
-        <div
-          aria-hidden
-          className='ml-auto size-2 shrink-0 rounded-full'
-          style={{ backgroundColor: statusColor }}
-        />
+      {status !== 'info' && (
+        <StatusDot tone={STATUS_CONFIG[status].tone} className='ml-auto' />
       )}
       {time && (
         <span

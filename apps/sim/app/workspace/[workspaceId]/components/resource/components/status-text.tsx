@@ -14,11 +14,20 @@ const TONE_CLASS: Record<StatusTone, string> = {
   failed: 'text-[var(--text-error)]',
 }
 
-/** The ink a {@link StatusTone} paints, for a filter option's dot. */
-export const STATUS_TONE_COLOR: Record<StatusTone, string> = {
-  settled: 'var(--text-muted)',
-  active: 'var(--brand-blue)',
-  failed: 'var(--text-error)',
+const TONE_BACKGROUND_CLASS: Record<StatusTone, string> = {
+  settled: 'bg-[var(--text-muted)]',
+  active: 'bg-[var(--brand-blue)]',
+  failed: 'bg-[var(--text-error)]',
+}
+
+/** The one status dot, in a {@link StatusTone}'s ink: a filter option's or a row's mark. */
+export function StatusDot({ tone, className }: { tone: StatusTone; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn('size-2 shrink-0 rounded-full', TONE_BACKGROUND_CLASS[tone], className)}
+    />
+  )
 }
 
 /** A mark before a status label, drawn in the label's ink. */

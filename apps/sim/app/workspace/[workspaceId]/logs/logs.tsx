@@ -41,7 +41,7 @@ import {
   type SearchConfig,
   type SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
-import { STATUS_TONE_COLOR } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
+import { StatusDot } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type { ResourceRow } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
@@ -158,18 +158,6 @@ const TRIGGER_OPTIONS: ChipDropdownOption[] = getTriggerOptions().map((t) => ({
 }))
 
 const TIME_RANGE_OPTIONS: ComboboxOption[] = TIME_RANGES.map((value) => ({ value, label: value }))
-
-/** A status option's colored dot; built once per tone at module scope. */
-function colorDot(color: string) {
-  return function ColorDot({ className }: { className?: string }) {
-    return (
-      <div
-        className={cn(className, 'size-2 shrink-0 rounded-xs')}
-        style={{ backgroundColor: color }}
-      />
-    )
-  }
-}
 
 function WorkflowOptionIcon({ className }: { className?: string }) {
   return <Workflow className={cn(className, 'shrink-0 text-[var(--text-icon)]')} />
@@ -917,10 +905,10 @@ const STATUS_FILTER_OPTIONS = (Object.keys(STATUS_CONFIG) as LogStatus[])
     value: status,
     label: STATUS_CONFIG[status].label,
     // A muted dot would look the same for every settled status, so those carry no dot.
-    icon:
-      STATUS_CONFIG[status].tone === 'settled'
-        ? undefined
-        : colorDot(STATUS_TONE_COLOR[STATUS_CONFIG[status].tone]),
+    iconElement:
+      STATUS_CONFIG[status].tone === 'settled' ? undefined : (
+        <StatusDot tone={STATUS_CONFIG[status].tone} />
+      ),
   }))
 
 /** The narrower filters behind the Filter button (folder, trigger) and the one clear. */
