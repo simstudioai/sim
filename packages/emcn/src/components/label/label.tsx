@@ -7,7 +7,8 @@ interface LabelProps extends React.ComponentPropsWithoutRef<typeof LabelPrimitiv
   /**
    * Marks a field the form can't submit without: a muted `*` after the text, hidden from screen
    * readers. The caller sets `aria-required` on the control. Pass it only in a form that mixes
-   * required and optional fields; a form whose every field is required marks none.
+   * required and optional fields; a form whose every field is required marks none. Not combinable
+   * with `asChild`, whose one child the marker would join.
    * @default false
    */
   required?: boolean
@@ -39,11 +40,15 @@ function Label({ className, required = false, children, ...props }: LabelProps) 
       )}
       {...props}
     >
-      {children}
-      {required && (
-        <span aria-hidden className='ml-0.5 text-[var(--text-muted)]'>
-          *
-        </span>
+      {required ? (
+        <>
+          {children}
+          <span aria-hidden className='ml-0.5 text-[var(--text-muted)]'>
+            *
+          </span>
+        </>
+      ) : (
+        children
       )}
     </LabelPrimitive.Root>
   )
