@@ -762,45 +762,6 @@ export function MothershipChat({
     enabled: (!isLoading && !showsLoadError) || hasMessages,
   })
 
-  /**
-   * Keep a bottom-pinned transcript pinned when the scroll container resizes.
-   * Growing or shrinking the multi-line input (or resizing the panel/window)
-   * changes the container height while `scrollTop` stays put, which silently
-   * unpins the chat from the bottom — the last message slides behind the
-   * input. Pinned-ness is sampled on every scroll (before the resize lands),
-   * so a user who scrolled up is never yanked back down.
-   *
-   * Hiding the chat (`display: none`, while the resource panel covers it) drops
-   * the container's scroll position, so it would come back at the oldest
-   * message. Nothing is sampled while it is hidden, and showing it again puts
-   * it back where it was: at the bottom, or at the reader's own position.
-   */
-  useEffect(() => {
-    const el = scrollElementRef.current
-    if (!el) return
-    let hidden = el.clientHeight === 0
-    let wasAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= PIN_THRESHOLD
-    let lastScrollTop = el.scrollTop
-    const onScroll = () => {
-      if (hidden) return
-      wasAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= PIN_THRESHOLD
-      lastScrollTop = el.scrollTop
-    }
-    const observer = new ResizeObserver(() => {
-      const revealed = hidden && el.clientHeight > 0
-      hidden = el.clientHeight === 0
-      if (hidden) return
-      if (wasAtBottom) el.scrollTop = el.scrollHeight - el.clientHeight
-      else if (revealed) el.scrollTop = lastScrollTop
-    })
-    el.addEventListener('scroll', onScroll, { passive: true })
-    observer.observe(el)
-    return () => {
-      el.removeEventListener('scroll', onScroll)
-      observer.disconnect()
-    }
-  }, [])
-
   const { keys: rowKeyByIndex, questions: precedingUserByIndex } = useMemo(
     () => turnRows(messages),
     [messages]
@@ -939,6 +900,52 @@ export function MothershipChat({
    */
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) =>
     item.index !== lastIndex && item.start < (instance.scrollElement?.scrollTop ?? 0)
+
+  /**
+   * Keep a bottom-pinned transcript pinned when the scroll container resizes.
+   * Growing or shrinking the multi-line input (or resizing the panel/window)
+   * changes the container height while `scrollTop` stays put, which silently
+   * unpins the chat from the bottom — the last message slides behind the
+   * input. Pinned-ness is sampled on every scroll (before the resize lands),
+   * so a user who scrolled up is never yanked back down.
+   *
+   * Hiding the chat (`display: none`, while the resource panel covers it) drops
+   * the container's scroll position, so it would come back at the oldest
+   * message. Nothing is sampled while it is hidden, and showing it again puts
+   * it back where it was: at the bottom, or at the reader's own position.
+   */
+  useEffect(() => {
+    const el = scrollElementRef.current
+    if (!el) return
+    let hidden = el.clientHeight === 0
+    let wasAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= PIN_THRESHOLD
+    let lastScrollTop = el.scrollTop
+    const onScroll = () => {
+      if (hidden || el.clientHeight === 0) return
+      wasAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= PIN_THRESHOLD
+      lastScrollTop = el.scrollTop
+    }
+    const observer = new ResizeObserver(() => {
+      const revealed = hidden && el.clientHeight > 0
+      hidden = el.clientHeight === 0
+      if (hidden) return
+      if (!revealed) {
+        if (wasAtBottom) el.scrollTop = el.scrollHeight - el.clientHeight
+        return
+      }
+      // Rows that changed while hidden (a reply that finished, a new width) re-measure after
+      // this, so land on the last row and let the virtualizer re-aim as they do.
+      const lastRow = virtualizer.options.count - 1
+      if (!wasAtBottom) el.scrollTop = lastScrollTop
+      else if (lastRow >= 0) virtualizer.scrollToIndex(lastRow, { align: 'end' })
+    })
+    el.addEventListener('scroll', onScroll, { passive: true })
+    observer.observe(el)
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      observer.disconnect()
+    }
+  }, [virtualizer])
 
   /**
    * Older messages load in above the newest window while the chat is open, pushing every row
